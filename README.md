@@ -22,9 +22,15 @@ Aplicação web (SPA/PWA) para gestão de currículo mestre ("Base da Verdade"),
    npm run dev
    ```
 
-## Radar Diário de Vagas IA
+## Radar Diário de Vagas IA (Exclusivo Supervisor)
 
-A aba **Portais de Vagas** inclui o módulo **Radar Diário de Vagas IA**, que consulta oportunidades recentes via Edge Function (`daily-ai-jobs-radar`), aplica filtro determinístico em PT-BR (Remoto Brasil e Presencial/Híbrido em Brasília-DF) e realiza triagem preliminar em lote único via Gemini contra a Base da Verdade do usuário, permitindo enviar a vaga para o **JobAnalyzer** ou salvá-la como **Rascunho** no **CRM Candidaturas**.
+A aba **Portais de Vagas** inclui o módulo **Radar Diário de Vagas IA** (restrito ao papel `admin` / Supervisor), que consulta oportunidades recentes via Edge Function (`daily-ai-jobs-radar`), aplica filtro determinístico em PT-BR (Remoto Brasil e Presencial/Híbrido em Brasília-DF) e realiza triagem preliminar em lote único via Gemini contra a Base da Verdade do usuário, permitindo enviar a vaga para o **JobAnalyzer** ou salvá-la como **Rascunho** no **CRM Candidaturas**.
+
+## RBAC, Painel do Supervisor & Cota Diária de IA
+
+* **Papéis (`user` e `admin`/Supervisor):** Contas comuns iniciam com Perfil Mestre zerado (exigindo dados pessoais/cabeçalho, resumo profissional, ao menos 1 experiência e 1 formação acadêmica antes de liberar análise de vagas) e possuem cota diária compartilhada de 10 requisições de IA (análise de vaga e análise de habilidades via Edge Functions).
+* **Painel do Supervisor:** Disponível para `admin`, permite criar contas com senha temporária (troca obrigatória no primeiro acesso), aprovar auto-cadastros pendentes (`PendingApprovalGate`), ativar/desativar/excluir usuários, ajustar cotas individuais e acompanhar consumo diário de IA e vagas enviadas.
+* **Módulos Restritos:** **Disparo Outlook** e **Radar Diário de Vagas IA** ficam ocultos na interface e bloqueados no servidor (RLS + Edge Functions) para usuários comuns.
 
 > **Segurança (Edge Secrets):** As credenciais `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` e `GEMINI_API_KEY` devem ser configuradas **exclusivamente** nos Secrets das Edge Functions do Supabase (nunca com prefixo `VITE_`).
 

@@ -1,0 +1,318 @@
+import fs from "node:fs";
+import path from "node:path";
+import { test, expect, type Page } from "@playwright/test";
+
+function resolveSupabaseStorageKey(): string {
+  let supabaseUrl = process.env.VITE_SUPABASE_URL || "";
+
+  if (!supabaseUrl) {
+    const envPath = path.resolve(process.cwd(), ".env");
+    if (fs.existsSync(envPath)) {
+      const content = fs.readFileSync(envPath, "utf-8");
+      const match = content.match(/^VITE_SUPABASE_URL\s*=\s*(.+)$/m);
+      if (match?.[1]) {
+        supabaseUrl = match[1].trim().replace(/^["']|["']$/g, "");
+      }
+    }
+  }
+
+  try {
+    if (supabaseUrl) {
+      const hostname = new URL(supabaseUrl).hostname;
+      const projectRef = hostname.split(".")[0] || "placeholder";
+      return `sb-${projectRef}-auth-token`;
+    }
+  } catch {
+    // Fallback
+  }
+
+  return "sb-placeholder-auth-token";
+}
+
+function buildMockSession(userId: string, email: string) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  const mockUser = {
+    id: userId,
+    aud: "authenticated",
+    role: "authenticated",
+    email,
+    app_metadata: { provider: "email" },
+    user_metadata: { full_name: "Teste RBAC" },
+    created_at: "2026-12-02T10:00:00.000Z",
+  };
+
+  return {
+    mockUser,
+    mockSession: {
+      access_token: "mock-access-token-rbac",
+      token_type: "bearer",
+      expires_in: 3600,
+      expires_at: nowSec + 3600,
+      refresh_token: "mock-refresh-token-rbac",
+      user: mockUser,
+    },
+  };
+}
+
+async function setupAuthSession(
+  page: Page,
+  options: {
+    userId: string;
+    email: string;
+    role: "user" | "admin";
+    isActive: boolean;
+    mustChangePassword: boolean;
+    usedToday?: number;
+    dailyQuota?: number;
+    masterFacts?: Array<Record<string, unknown>>;
+  }
+) {
+  const { mockUser, mockSession } = buildMockSession(options.userId, options.email);
+  const storageKey = resolveSupabaseStorageKey();
+
+  await page.addInitScript(
+    ({ key, session }) => {
+      window.localStorage.setItem(key, JSON.stringify(session));
+    },
+    { key: storageKey, session: mockSession }
+  );
+
+  await page.route("**/auth/v1/user*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(mockUser),
+    });
+  });
+
+  await page.route("**/auth/v1/token*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(mockSession),
+    });
+  });
+
+  await page.route("**/rest/v1/profiles*", async (route) => {
+    const isSingle = (route.request().headers()["accept"] || "").includes(
+      "vnd.pgrst.object+json"
+    );
+    const row = {
+      id: options.userId,
+      full_name: "",
+      is_active: options.isActive,
+      must_change_password: options.mustChangePassword,
+      daily_ai_quota: options.dailyQuota ?? 10,
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(isSingle ? row : [row]),
+    });
+  });
+
+  await page.route("**/rest/v1/user_roles*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([{ user_id: options.userId, role: options.role }]),
+    });
+  });
+
+  await page.route("**/rest/v1/ai_daily_usage*", async (route) => {
+    const isSingle = (route.request().headers()["accept"] || "").includes(
+      "vnd.pgrst.object+json"
+    );
+    const row = {
+      user_id: options.userId,
+      used_count: options.usedToday ?? 0,
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(isSingle ? row : [row]),
+    });
+  });
+
+  await page.route("**/rest/v1/master_facts*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(options.masterFacts ?? []),
+    });
+  });
+
+  await page.route("**/rest/v1/job_applications*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([]),
+    });
+  });
+}
+
+test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
+  test("1. Conta pendente (!isActive) é bloqueada no PendingApprovalGate", async ({ page }) => {
+    await setupAuthSession(page, {
+      userId: "user-pending",
+      email: "pendente@teste.com",
+      role: "user",
+      isActive: false,
+      mustChangePassword: false,
+    });
+
+    await page.goto("/");
+
+    await expect(
+      page.getByRole("heading", { name: "Aguardando Validação do Supervisor" })
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Verificar novamente" })).toBeVisible();
+  });
+
+  test("2. Primeiro acesso com senha temporária exige troca em ForcePasswordChangeGate", async ({
+    page,
+  }) => {
+    await setupAuthSession(page, {
+      userId: "user-temp-pwd",
+      email: "novo@teste.com",
+      role: "user",
+      isActive: true,
+      mustChangePassword: true,
+    });
+
+    await page.goto("/");
+
+    await expect(page.getByRole("heading", { name: "Defina sua Nova Senha" })).toBeVisible();
+    await expect(page.getByLabel("Nova senha", { exact: true })).toBeVisible();
+  });
+
+  test("3. Usuário comum inicia zerado, sem abas restritas, com saldo IA e gate de perfil mínimo", async ({
+    page,
+  }) => {
+    await setupAuthSession(page, {
+      userId: "user-common",
+      email: "amigo@teste.com",
+      role: "user",
+      isActive: true,
+      mustChangePassword: false,
+      usedToday: 2,
+      dailyQuota: 10,
+      masterFacts: [],
+    });
+
+    await page.goto("/");
+
+    // Exibe saldo diário e oculta abas restritas ao supervisor
+    await expect(page.getByText("IA Hoje: 2/10")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Portais de Vagas" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Disparo Outlook" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Painel Supervisor" })).toHaveCount(0);
+
+    // Perfil zerado redireciona para edição sem dados hardcoded do Renato
+    await expect(page.getByText("Renato de França Lima")).toHaveCount(0);
+
+    // Ao navegar para Analisar Vaga com perfil incompleto, exibe checklist e bloqueia envio
+    await page.getByRole("button", { name: "Analisar Vaga com IA" }).click();
+    await expect(
+      page.getByText(
+        "Complete seu Perfil Mestre para liberar a análise de vagas e geração de currículo"
+      )
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Analisar Vaga e Calcular Match" })
+    ).toBeDisabled();
+  });
+
+  test("4. Edição no Perfil Mestre reflete dinamicamente no Visualizar Currículo", async ({
+    page,
+  }) => {
+    await setupAuthSession(page, {
+      userId: "user-editor",
+      email: "maria@teste.com",
+      role: "user",
+      isActive: true,
+      mustChangePassword: false,
+      masterFacts: [
+        {
+          id: "f-1",
+          user_id: "user-editor",
+          type: "personal_info",
+          position: 0,
+          is_active: true,
+          data: {
+            personalInfo: {
+              fullName: "Maria Oliveira",
+              targetRoleOrTags: "DESENVOLVEDORA FULL STACK",
+              city: "Curitiba, PR",
+              phone: "(41) 99999-0000",
+              email: "maria@teste.com",
+            },
+            summary: "Desenvolvedora com foco em TypeScript.",
+            languages: [],
+            additionalInfo: "",
+          },
+        },
+      ],
+    });
+
+    await page.route("**/rest/v1/rpc/save_master_profile*", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "null" });
+    });
+
+    await page.goto("/");
+
+    // Perfil incompleto (sem experiência/formação) abre aba de edição; alterar nome e salvar
+    const nameInput = page.locator('input[value="Maria Oliveira"]');
+    await expect(nameInput).toBeVisible();
+    await nameInput.fill("Maria Oliveira Silva");
+
+    await page.getByRole("button", { name: /Salvar Perfil/i }).click();
+
+    await expect(page.getByRole("heading", { name: "Maria Oliveira Silva" })).toBeVisible();
+    await expect(page.getByText("Curitiba, PR | (41) 99999-0000 | maria@teste.com")).toBeVisible();
+  });
+
+  test("5. Supervisor visualiza Painel Supervisor e lista de usuários com consumo e vagas", async ({
+    page,
+  }) => {
+    await setupAuthSession(page, {
+      userId: "sup-1",
+      email: "supervisor@teste.com",
+      role: "admin",
+      isActive: true,
+      mustChangePassword: false,
+    });
+
+    await page.route("**/functions/v1/supervisor-users*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          users: [
+            {
+              id: "11111111-1111-4111-8111-111111111111",
+              email: "amigo@teste.com",
+              fullName: "Amigo Convidado",
+              role: "user",
+              isActive: true,
+              mustChangePassword: false,
+              dailyAiQuota: 10,
+              usedToday: 4,
+              sentApplicationsCount: 3,
+              createdAt: "2026-12-02T10:00:00.000Z",
+            },
+          ],
+        }),
+      });
+    });
+
+    await page.goto("/");
+
+    await page.getByRole("button", { name: "Painel Supervisor" }).click();
+
+    await expect(page.getByRole("heading", { name: "Painel do Supervisor" })).toBeVisible();
+    await expect(page.getByText("Amigo Convidado")).toBeVisible();
+    await expect(page.getByText("4 / 10")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Novo Usuário" })).toBeVisible();
+  });
+});
