@@ -47,6 +47,9 @@ export interface Database {
           age: string | null;
           linkedin_url: string | null;
           github_url: string | null;
+          is_active: boolean;
+          must_change_password: boolean;
+          daily_ai_quota: number;
           created_at: string;
           updated_at: string;
         };
@@ -59,10 +62,24 @@ export interface Database {
           age?: string | null;
           linkedin_url?: string | null;
           github_url?: string | null;
+          is_active?: boolean;
+          must_change_password?: boolean;
+          daily_ai_quota?: number;
           created_at?: string;
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['profiles']['Insert']>;
+      };
+      user_roles: {
+        Row: {
+          user_id: string;
+          role: AppRole;
+        };
+        Insert: {
+          user_id: string;
+          role?: AppRole;
+        };
+        Update: Partial<Database['public']['Tables']['user_roles']['Insert']>;
       };
       master_facts: {
         Row: {
@@ -294,6 +311,44 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['daily_job_radar_items']['Insert']>;
+      };
+      ai_daily_usage: {
+        Row: {
+          user_id: string;
+          usage_date: string;
+          used_count: number;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          usage_date?: string;
+          used_count?: number;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['ai_daily_usage']['Insert']>;
+      };
+    };
+    Functions: {
+      is_supervisor: {
+        Args: { uid: string };
+        Returns: boolean;
+      };
+      consume_ai_quota: {
+        Args: { p_user_id: string };
+        Returns: {
+          allowed: boolean;
+          used_count: number;
+          daily_limit: number;
+          remaining: number;
+        }[];
+      };
+      save_master_profile: {
+        Args: { p_profile: Json };
+        Returns: undefined;
+      };
+      clear_must_change_password: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
       };
     };
   };

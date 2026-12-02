@@ -200,7 +200,8 @@ As variáveis de ambiente do client-side devem seguir o prefixo `VITE_` para fic
 CVCerto/
 ├── 00-anything/               # Diretório OBRIGATÓRIO para drafts, specs, relatórios EGM e notas
 │   ├── 01 - setup agents e base 2026-11-26/ # Subpasta de isolamento da adequação inicial
-│   └── 02 - pesquisa-diaria-vagas-ia 2026-11-26/ # Specs, revisões EGM e issues do Radar Diário IA
+│   ├── 02 - pesquisa-diaria-vagas-ia 2026-11-26/ # Specs, revisões EGM e issues do Radar Diário IA
+│   └── 03 - rbac-supervisor-e-banco 2026-12-02/ # Specs, revisões EGM e relatórios do RBAC & Supervisor
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -223,7 +224,8 @@ CVCerto/
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql
 │   │   ├── 002_storage_setup.sql
-│   │   └── 003_daily_job_radar.sql
+│   │   ├── 003_daily_job_radar.sql
+│   │   └── 004_rbac_supervisor_quotas.sql
 │   └── functions/
 │       ├── analyze-job/
 │       │   └── index.ts
@@ -464,3 +466,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-11-26 | Agente IA | **SIR-178 (Fase 3 — Radar Diário IA):** Criação da Edge Function `supabase/functions/daily-ai-jobs-radar/index.ts` com autenticação JWT, guard de `master_facts` vazio (`missing_profile`), trava atômica em `America/Sao_Paulo`, deduplicação contra `public.jobs` e triagem em lote único (até 12 vagas) no Gemini + Zod. |
 | 2026-11-26 | Agente IA | **SIR-179 (Fase 5 — Radar Diário IA):** Criação de `DailyAiJobsRadar.tsx` (`*Stl` + `theme.ts`), atualização dos 5 `searchUrl` de `JobPortalsView.tsx` para IA, suporte a `initialDraft`/`workModel` consume-once em `JobAnalyzer.tsx` e integração com `Home.tsx` (`rascunho` + sync Kanban). |
 | 2026-11-26 | Agente IA | **SIR-180 (Fase 6 — Radar Diário IA):** Criação de `tests/e2e/radar.spec.ts` (Playwright E2E com sessão e rotas Supabase mockadas), exposição da coluna `Rascunho` em `ApplicationsKanban.tsx`, documentação do Radar IA em `README.md` e sincronização final de `AGENTS.md` + `graphify`. |
+| 2026-12-02 | Agente IA | **SIR-268 (Fase 1 — RBAC, Supervisor & Cotas):** Criação de `supabase/migrations/004_rbac_supervisor_quotas.sql` (`is_supervisor()`, `handle_new_user()` sem PII, `ai_daily_usage`, `consume_ai_quota()`, `save_master_profile()`, `clear_must_change_password()`, remoção de `profiles_update_own` e RLS restritiva), paridade em `consolidated_schema.sql` e tipagem em `database.types.ts`. |
