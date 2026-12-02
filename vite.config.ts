@@ -3,6 +3,9 @@ import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
+  resolve: {
+    dedupe: ["react", "react-dom", "styled-components"],
+  },
   plugins: [
     react(),
     VitePWA({

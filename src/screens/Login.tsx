@@ -251,11 +251,28 @@ export const Login: React.FC = () => {
             {isSubmitting
               ? "Processando..."
               : isRegistering
-              ? "Criar Conta"
+              ? "Criar Conta (Aguardará Validação)"
               : "Entrar no Sistema"}
             <ArrowRight size={16} />
           </SubmitButton>
         </Form>
+
+        <div
+          style={{
+            marginTop: 14,
+            padding: "10px 12px",
+            borderRadius: 8,
+            backgroundColor: "#f8fafc",
+            border: "1px solid #e2e8f0",
+            fontSize: "0.76rem",
+            color: "#64748b",
+            lineHeight: 1.45,
+            textAlign: "center",
+          }}
+        >
+          Plataforma gerenciada pelo supervisor: novos cadastros passam por validação antes da
+          liberação e contam com limite diário de requisições de IA.
+        </div>
 
         <ToggleMode
           type="button"

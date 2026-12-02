@@ -23,6 +23,7 @@ import {
   type StructuredSkillResult,
 } from "../../infrastructure/ai/AiSkillAnalysisService";
 import { useToast } from "../../context/ToastContext";
+import { useAuth } from "../../context/AuthContext";
 
 interface NewSkillViewProps {
   masterProfile: ResumeData;
@@ -408,6 +409,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
   onGoToPreview,
 }) => {
   const { showSuccess, showError, showWarning } = useToast();
+  const { isSupervisor, aiQuota, refreshAccessProfile } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [textDescription, setTextDescription] = useState("");
@@ -443,6 +445,14 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isSupervisor && aiQuota.remaining <= 0) {
+      showError(
+        `Limite diário de requisições de IA atingido (${aiQuota.usedToday}/${aiQuota.dailyLimit}).`,
+        "Cota Diária Esgotada"
+      );
+      return;
+    }
+
     if (!selectedFile && !textDescription.trim()) {
       showWarning("Por favor, anexe um arquivo PDF/imagem ou explique a habilidade no campo de texto.", "Campos Vazios");
       return;
@@ -464,10 +474,14 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
       setEditableYear(result.dateOrYear);
       setEditableWorkload(result.workload || "");
       showSuccess("Habilidade analisada e estruturada com sucesso pela IA!", "Fatos Extraídos");
-    } catch {
-      showError("Não foi possível analisar os dados da habilidade.", "Erro na Análise");
+    } catch (err) {
+      showError(
+        (err as Error).message || "Não foi possível analisar os dados da habilidade.",
+        "Erro na Análise"
+      );
     } finally {
       setIsAnalyzing(false);
+      await refreshAccessProfile();
     }
   };
 

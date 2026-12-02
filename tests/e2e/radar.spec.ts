@@ -162,6 +162,43 @@ async function setupAuthenticatedRadarMocks(page: Page): Promise<RadarMockState>
     });
   });
 
+  await page.route("**/rest/v1/profiles*", async (route) => {
+    const isSingle = (route.request().headers()["accept"] || "").includes(
+      "vnd.pgrst.object+json"
+    );
+    const profileRow = {
+      id: "test-user-1",
+      full_name: "Supervisor Radar E2E",
+      is_active: true,
+      must_change_password: false,
+      daily_ai_quota: 10,
+    };
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(isSingle ? profileRow : [profileRow]),
+    });
+  });
+
+  await page.route("**/rest/v1/user_roles*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([{ user_id: "test-user-1", role: "admin" }]),
+    });
+  });
+
+  await page.route("**/rest/v1/ai_daily_usage*", async (route) => {
+    const isSingle = (route.request().headers()["accept"] || "").includes(
+      "vnd.pgrst.object+json"
+    );
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(isSingle ? null : []),
+    });
+  });
+
   await page.route("**/rest/v1/resume_versions*", async (route) => {
     await route.fulfill({
       status: 200,

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.24.2";
+import { authenticateActiveUser } from "../_shared/auth.ts";
 import { AdzunaBrAdapter } from "./adapters/JobSourceAdapter.ts";
 import {
   deriveFitCategory,
@@ -236,33 +237,23 @@ serve(async (req: Request) => {
     return jsonResponse({ error: "Método não permitido." }, 405);
   }
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const geminiApiKey = Deno.env.get("GEMINI_API_KEY");
-
-  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey || !geminiApiKey) {
+  if (!geminiApiKey) {
     return jsonResponse({ error: "Variáveis de ambiente do servidor não configuradas." }, 500);
   }
 
-  // 1. Autenticação obrigatória por JWT
-  const authHeader = req.headers.get("Authorization") ?? "";
-  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
-  if (!token) {
-    return jsonResponse({ error: "Token de autenticação ausente." }, 401);
+  // 1. Autenticação obrigatória por JWT + verificação de supervisor
+  const auth = await authenticateActiveUser(req);
+  if (!auth.ok) return auth.response;
+
+  if (!auth.isSupervisor) {
+    return jsonResponse(
+      { error: "Acesso ao Radar Diário de Vagas IA é restrito ao supervisor." },
+      403
+    );
   }
 
-  const authClient = createClient(supabaseUrl, supabaseAnonKey);
-  const {
-    data: { user },
-    error: authError,
-  } = await authClient.auth.getUser(token);
-
-  if (authError || !user) {
-    return jsonResponse({ error: "Sessão inválida ou expirada." }, 401);
-  }
-
-  const userId = user.id;
+  const userId = auth.user.id;
 
   // 2. Validação do body ({ mode: "auto" | "retry" })
   let parsedBody: z.infer<typeof RequestBodySchema>;
@@ -277,7 +268,7 @@ serve(async (req: Request) => {
     return jsonResponse({ error: "Corpo da requisição inválido." }, 400);
   }
 
-  const adminClient = createClient(supabaseUrl, serviceRoleKey);
+  const adminClient = auth.adminClient;
 
   // 3. Guard para master_facts vazio antes de adquirir trava ou gastar cota
   const { data: masterFacts, error: factsError } = await adminClient
@@ -402,7 +393,7 @@ serve(async (req: Request) => {
     const rawCandidates = await adapter.fetchJobs({
       page: 1,
       resultsPerPage: 50,
-      maxDaysOld: 7,
+      maxDaysOld: 14,
       timeoutMs: 8000,
     });
 
@@ -411,6 +402,10 @@ serve(async (req: Request) => {
       adminClient,
       userId,
       stage1Candidates
+    );
+    console.log(
+      `[radar-debug] raw=${rawCandidates.length} stage1=${stage1Candidates.length} deduped=${dedupedCandidates.length}`,
+      rawCandidates.slice(0, 3).map((r) => `${r.title} @ ${r.locationRaw}`)
     );
     const batch = dedupedCandidates.slice(0, MAX_DAILY_CANDIDATES);
 

@@ -1,11 +1,20 @@
 import React, { useState, useEffect, Suspense, lazy } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { MasterProfileRepository } from "../infrastructure/supabase/MasterProfileRepository";
-import { MASTER_PROFILE } from "../shared/constants/masterProfile";
-import type { ResumeData } from "../domain/entities/Resume";
+import {
+  MasterProfileRepository,
+  createEmptyProfile,
+} from "../infrastructure/supabase/MasterProfileRepository";
+import {
+  EMPTY_RESUME_DATA,
+  validateProfileReadiness,
+  type ResumeData,
+} from "../domain/entities/Resume";
 import { ResumeCanvas } from "../presentation/components/ResumeCanvas";
-import { WorkspaceLayout } from "../presentation/components/WorkspaceLayout";
+import {
+  WorkspaceLayout,
+  type WorkspaceTab,
+} from "../presentation/components/WorkspaceLayout";
 import { ResumeVersionsRepository } from "../infrastructure/supabase/ResumeVersionsRepository";
 import { JobApplicationsRepository, type ApplicationItem } from "../infrastructure/supabase/JobApplicationsRepository";
 import type { TailoredResumeResult } from "../domain/rules/ResumeTailoringEngine";
@@ -36,6 +45,11 @@ const JobPortalsView = lazy(() =>
 const NewSkillView = lazy(() =>
   import("../presentation/components/NewSkillView").then((m) => ({ default: m.NewSkillView }))
 );
+const SupervisorPanel = lazy(() =>
+  import("../presentation/components/SupervisorPanel").then((m) => ({
+    default: m.SupervisorPanel,
+  }))
+);
 
 const TabLoader: React.FC = () => (
   <div
@@ -56,30 +70,53 @@ const TabLoader: React.FC = () => (
 );
 
 export const Home: React.FC = () => {
-  const { user, signOut } = useAuth();
-  const { showSuccess, showError, showWarning, showInfo } = useToast();
-  const [masterResume, setMasterResume] = useState<ResumeData>(MASTER_PROFILE);
-  const [previewResume, setPreviewResume] = useState<ResumeData>(MASTER_PROFILE);
-  const [activeResumeTitle, setActiveResumeTitle] = useState<string>("Currículo Base Oficial (N2/N3)");
-  const [currentTab, setCurrentTab] = useState<"preview" | "edit" | "analyze" | "kanban" | "metrics" | "email" | "portals" | "skill">("preview");
+  const { user, signOut, isSupervisor, aiQuota } = useAuth();
+  const { showSuccess, showError, showInfo } = useToast();
+  const [masterResume, setMasterResume] = useState<ResumeData>(EMPTY_RESUME_DATA);
+  const [previewResume, setPreviewResume] = useState<ResumeData>(EMPTY_RESUME_DATA);
+  const [activeResumeTitle, setActiveResumeTitle] = useState<string>("Currículo Base Oficial");
+  const [currentTab, setCurrentTab] = useState<WorkspaceTab>("preview");
   const [applications, setApplications] = useState<ApplicationItem[]>([]);
   const [selectedAppForEmail, setSelectedAppForEmail] = useState<ApplicationItem | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [resumeTemplate, setResumeTemplate] = useState<ResumeTemplateType>("geometric");
   const [analyzerDraft, setAnalyzerDraft] = useState<RadarJobDraft | null>(null);
 
-  // Carrega ou inicializa o perfil mestre sincronizado no Supabase
+  // Carrega o perfil mestre sincronizado no Supabase (zerado para novos usuários)
   useEffect(() => {
-    if (user?.id) {
-      MasterProfileRepository.getOrCreateProfile(user.id).then((profile) => {
+    if (!user?.id) return;
+    let active = true;
+
+    MasterProfileRepository.getOrCreateProfile(user.id, user.email || "")
+      .then((profile) => {
+        if (!active) return;
         setMasterResume(profile);
         setPreviewResume(profile);
+        const readiness = validateProfileReadiness(profile);
+        if (!readiness.isReady) {
+          setCurrentTab("edit");
+          showInfo(
+            "Preencha seus dados obrigatórios no Perfil Mestre para liberar a análise de vagas.",
+            "Complete seu Perfil"
+          );
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        const empty = createEmptyProfile(user.email || "");
+        setMasterResume(empty);
+        setPreviewResume(empty);
+        showError("Não foi possível carregar seu Perfil Mestre do servidor.", "Erro de Leitura");
       });
-      JobApplicationsRepository.listApplications(user.id).then((apps) => {
-        setApplications(apps);
-      });
-    }
-  }, [user?.id]);
+
+    JobApplicationsRepository.listApplications(user.id).then((apps) => {
+      if (active) setApplications(apps);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.email, showError, showInfo]);
 
   const handleStatusChange = async (appId: string, newStatus: ApplicationStatus) => {
     try {
@@ -125,14 +162,17 @@ export const Home: React.FC = () => {
       await MasterProfileRepository.saveProfile(user.id, updated);
       setMasterResume(updated);
       setPreviewResume(updated);
+      setActiveResumeTitle(
+        `Currículo Base — ${updated.personalInfo.fullName || "Novo Perfil"}`
+      );
       showSuccess("Perfil Mestre e Fatos Reais sincronizados com sucesso no Supabase!", "Perfil Salvo");
       setCurrentTab("preview");
-    } catch (err: any) {
-      console.warn("[Home] Falha ao persistir no Supabase:", err);
-      setMasterResume(updated);
-      setPreviewResume(updated);
-      showWarning("Suas alterações foram atualizadas no estado local.", "Aviso de Sincronização");
-      setCurrentTab("preview");
+    } catch (err) {
+      console.error("[Home] Falha ao persistir no Supabase:", err);
+      showError(
+        (err as Error).message || "Não foi possível salvar seu Perfil Mestre no Supabase.",
+        "Erro ao Salvar"
+      );
     } finally {
       setIsSaving(false);
     }
@@ -179,7 +219,7 @@ export const Home: React.FC = () => {
       cover_letter: jobDetails?.analysis?.suggestedCoverLetter || null,
       analysis: jobDetails?.analysis || null,
       jobs: {
-        title: jobDetails?.jobTitle || "Analista de Suporte N2/N3",
+        title: jobDetails?.jobTitle || "Vaga em Análise",
         raw_description: jobDetails?.jobDescription || "",
         source_url: jobDetails?.sourceUrl || null,
         analysis: jobDetails?.analysis || null,
@@ -195,7 +235,7 @@ export const Home: React.FC = () => {
       try {
         const created: any = await JobApplicationsRepository.createApplication({
           userId: user.id,
-          jobTitle: jobDetails?.jobTitle || "Analista de Suporte N2/N3",
+          jobTitle: jobDetails?.jobTitle || "Vaga em Análise",
           companyName: jobDetails?.companyName || "Empresa Cadastrada",
           jobDescription: jobDetails?.jobDescription || tailoredResult.atsOptimizationSummary,
           sourceUrl: jobDetails?.sourceUrl,
@@ -253,8 +293,10 @@ export const Home: React.FC = () => {
 
   const handleRestoreBase = () => {
     setPreviewResume(masterResume);
-    setActiveResumeTitle("Currículo Base Oficial (N2/N3)");
-    showInfo("Visualização do Currículo Base Oficial (N2/N3) restaurada.", "Currículo Base");
+    setActiveResumeTitle(
+      `Currículo Base — ${masterResume.personalInfo.fullName || "Oficial"}`
+    );
+    showInfo("Visualização do Currículo Base Oficial restaurada.", "Currículo Base");
   };
 
   const handleOpenEmailWithApp = (app: ApplicationItem) => {
@@ -288,12 +330,7 @@ export const Home: React.FC = () => {
   };
 
   const handleSaveNewSkill = async (updated: ResumeData, skillTitle: string) => {
-    if (!user?.id) {
-      setMasterResume(updated);
-      setPreviewResume(updated);
-      showInfo(`Habilidade "${skillTitle}" salva no estado local.`, "Habilidade Adicionada");
-      return;
-    }
+    if (!user?.id) return;
 
     try {
       await MasterProfileRepository.saveProfile(user.id, updated);
@@ -304,21 +341,29 @@ export const Home: React.FC = () => {
         "Base da Verdade Sincronizada"
       );
     } catch (err) {
-      console.warn("[Home] Falha ao sincronizar nova habilidade no Supabase:", err);
-      setMasterResume(updated);
-      setPreviewResume(updated);
-      showWarning(
-        `Habilidade salva no estado local da aplicação.`,
-        "Sincronização Local"
+      console.error("[Home] Falha ao sincronizar nova habilidade no Supabase:", err);
+      showError(
+        (err as Error).message || "Não foi possível salvar a nova habilidade no Supabase.",
+        "Erro ao Salvar"
       );
+      throw err;
     }
+  };
+
+  const handleTabChange = (tab: WorkspaceTab) => {
+    if (!isSupervisor && (tab === "portals" || tab === "email" || tab === "supervisor")) {
+      return;
+    }
+    setCurrentTab(tab);
   };
 
   return (
     <WorkspaceLayout
       currentTab={currentTab}
-      onTabChange={setCurrentTab}
+      onTabChange={handleTabChange}
       userEmail={user?.email}
+      isSupervisor={isSupervisor}
+      aiQuota={aiQuota}
       onSignOut={signOut}
       masterResume={masterResume}
       activeResume={previewResume}
@@ -336,11 +381,11 @@ export const Home: React.FC = () => {
             applications={applications}
             masterProfile={masterResume}
             onStatusChange={handleStatusChange}
-            onSendEmail={handleOpenEmailWithApp}
+            onSendEmail={isSupervisor ? handleOpenEmailWithApp : undefined}
             onDeleteApplication={handleDeleteApplication}
             onUpdateNotes={handleUpdateNotes}
           />
-        ) : currentTab === "portals" ? (
+        ) : currentTab === "portals" && isSupervisor ? (
           <JobPortalsView
             applications={applications}
             userId={user?.id || ""}
@@ -350,7 +395,7 @@ export const Home: React.FC = () => {
           />
         ) : currentTab === "metrics" ? (
           <DashboardMetrics applications={applications} />
-        ) : currentTab === "email" ? (
+        ) : currentTab === "email" && isSupervisor ? (
           <EmailSenderModal
             userId={user?.id || ""}
             candidateName={masterResume.personalInfo.fullName.replace(/\s+/g, " ").trim()}
@@ -359,11 +404,14 @@ export const Home: React.FC = () => {
             selectedApp={selectedAppForEmail}
             onSent={() => setCurrentTab("kanban")}
           />
+        ) : currentTab === "supervisor" && isSupervisor ? (
+          <SupervisorPanel />
         ) : currentTab === "analyze" ? (
           <JobAnalyzer
             masterProfile={masterResume}
             initialDraft={analyzerDraft}
             onDraftConsumed={() => setAnalyzerDraft(null)}
+            onGoToProfile={() => setCurrentTab("edit")}
             onGenerateResume={handleGenerateTailored}
           />
         ) : currentTab === "edit" ? (

@@ -1,19 +1,22 @@
 import React, { useEffect, useState } from "react";
 import styled, { keyframes } from "styled-components";
 import { Sparkles, AlertTriangle, Target, Briefcase, FileSearch, ArrowRightCircle, ShieldCheck, Hourglass } from "lucide-react";
-import type { ResumeData } from "../../domain/entities/Resume";
+import { validateProfileReadiness, type ResumeData } from "../../domain/entities/Resume";
 import type { JobAnalysis } from "../../domain/entities/JobAnalysis";
 import type { RadarJobDraft } from "../../domain/entities/DailyJobRadar";
 import type { WorkModel } from "../../shared/types/database.types";
 import { AiJobAnalysisService } from "../../infrastructure/ai/AiJobAnalysisService";
 import { ResumeTailoringEngine, type TailoredResumeResult } from "../../domain/rules/ResumeTailoringEngine";
 import { useToast } from "../../context/ToastContext";
+import { useAuth } from "../../context/AuthContext";
+import { ProfileReadinessBanner } from "./ProfileReadinessBanner";
 
 interface JobAnalyzerProps {
   masterProfile: ResumeData;
   initialDraft?: RadarJobDraft | null;
   onDraftConsumed?: () => void;
   onAnalysisComplete?: (analysis: JobAnalysis) => void;
+  onGoToProfile?: () => void;
   onGenerateResume?: (
     tailoredResult: TailoredResumeResult,
     jobDetails?: {
@@ -243,9 +246,13 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
   initialDraft,
   onDraftConsumed,
   onAnalysisComplete,
+  onGoToProfile,
   onGenerateResume,
 }) => {
   const { showError } = useToast();
+  const { isSupervisor, aiQuota, refreshAccessProfile } = useAuth();
+  const readiness = validateProfileReadiness(masterProfile);
+  const isQuotaExhausted = !isSupervisor && aiQuota.remaining <= 0;
   const [jobTitle, setJobTitle] = useState(() => initialDraft?.jobTitle ?? "");
   const [companyName, setCompanyName] = useState(() => initialDraft?.companyName ?? "");
   const [sourceUrl, setSourceUrl] = useState(() => initialDraft?.sourceUrl ?? "");
@@ -262,7 +269,7 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!jobDescription.trim()) return;
+    if (!jobDescription.trim() || !readiness.isReady || isQuotaExhausted) return;
 
     setIsAnalyzing(true);
     try {
@@ -276,14 +283,40 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
       setAnalysisResult(result);
       if (onAnalysisComplete) onAnalysisComplete(result);
     } catch (err) {
-      showError("Erro ao realizar análise da vaga. Tente novamente.", "Erro na Análise");
+      showError(
+        (err as Error).message || "Erro ao realizar análise da vaga. Tente novamente.",
+        "Erro na Análise"
+      );
     } finally {
       setIsAnalyzing(false);
+      await refreshAccessProfile();
     }
   };
 
   return (
     <Card>
+      <ProfileReadinessBanner
+        missingFields={readiness.missingFields}
+        onGoToProfile={() => onGoToProfile?.()}
+      />
+
+      {isQuotaExhausted && (
+        <div
+          style={{
+            padding: "12px 16px",
+            borderRadius: 10,
+            backgroundColor: "#fef2f2",
+            border: "1px solid #fecaca",
+            color: "#991b1b",
+            fontSize: "0.86rem",
+            fontWeight: 500,
+          }}
+        >
+          Limite diário de requisições de IA atingido ({aiQuota.usedToday}/{aiQuota.dailyLimit}). O
+          saldo renova à meia-noite (Brasília).
+        </div>
+      )}
+
       <div>
         <h2 style={{ margin: "0 0 6px 0", fontSize: "1.2rem", color: "#1e1e1e", display: "flex", alignItems: "center", gap: 8 }}>
           <FileSearch size={22} /> Analisador Inteligente de Vagas (Gemini AI)
@@ -333,7 +366,10 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
           />
         </FormGroup>
 
-        <SubmitButton type="submit" disabled={isAnalyzing || !jobDescription.trim()}>
+        <SubmitButton
+          type="submit"
+          disabled={isAnalyzing || !jobDescription.trim() || !readiness.isReady || isQuotaExhausted}
+        >
           <Sparkles size={18} />
           {isAnalyzing ? "Analisando com Gemini AI..." : "Analisar Vaga e Calcular Match"}
         </SubmitButton>

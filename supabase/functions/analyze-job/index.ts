@@ -1,15 +1,20 @@
 // Supabase Edge Function: analyze-job
 // Runtime: Deno
 // Objetivo: Analisar o texto da vaga utilizando Google Gemini
-// com saída estritamente estruturada (JSON Schema) para o dossiê em 8 seções e cruzamento com os fatos reais do Renato.
+// com saída estritamente estruturada (JSON Schema) para o dossiê em 8 seções e cruzamento com o Perfil Mestre.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import {
+  authenticateActiveUser,
+  consumeDailyAiQuota,
+  corsHeaders,
+  jsonResponse,
+} from "../_shared/auth.ts";
 
-const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+declare const Deno: {
+  env: {
+    get(key: string): string | undefined;
+  };
 };
 
 serve(async (req) => {
@@ -18,26 +23,25 @@ serve(async (req) => {
   }
 
   try {
+    const auth = await authenticateActiveUser(req);
+    if (!auth.ok) return auth.response;
+
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const { jobTitle, companyName, jobDescription, masterProfile } = await req.json();
 
     if (!jobDescription) {
-      return new Response(JSON.stringify({ error: "Descrição da vaga é obrigatória." }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Descrição da vaga é obrigatória." }, 400);
     }
 
     if (!GEMINI_API_KEY) {
-      return new Response(
-        JSON.stringify({
-          error: "Chave GEMINI_API_KEY não configurada no Supabase Edge Secrets.",
-        }),
-        {
-          status: 500,
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-        }
+      return jsonResponse(
+        { error: "Chave GEMINI_API_KEY não configurada no Supabase Edge Secrets." },
+        500
       );
     }
+
+    const quotaResult = await consumeDailyAiQuota(auth.adminClient, auth.user.id);
+    if (!quotaResult.ok) return quotaResult.response;
 
     const prompt = `
 Você é um Tech Recruiter Sênior e Career Coach Executivo especializado na área de Tecnologia.
@@ -224,26 +228,26 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
 
         analysisResult = JSON.parse(text);
         break;
-      } catch (_e) {
+      } catch {
         // Tenta o próximo modelo
       }
     }
 
     if (!analysisResult) {
-      return new Response(JSON.stringify({ error: "Falha na geração via Gemini API." }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+      return jsonResponse({ error: "Falha na geração via Gemini API." }, 500);
     }
 
-    return new Response(JSON.stringify(analysisResult), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    await auth.adminClient.from("ai_generations").insert({
+      user_id: auth.user.id,
+      kind: "analyze_job",
+      model: modelsToTry[0],
+      prompt_version: "v1",
+      request: { jobTitle: jobTitle ?? null, companyName: companyName ?? null },
+      response: analysisResult,
     });
+
+    return jsonResponse(analysisResult, 200);
   } catch (error) {
-    return new Response(JSON.stringify({ error: (error as Error).message }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonResponse({ error: (error as Error).message }, 500);
   }
 });

@@ -273,8 +273,15 @@ export const ResumePDFTemplate: React.FC<ResumePDFTemplateProps> = ({
       ? [styles.sectionTitle, { color: "#0F172A", letterSpacing: 2 }]
       : styles.sectionTitle;
 
+  const pdfSlug = (data.personalInfo.fullName || "curriculo")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+
   return (
-    <Document title="cv-renato-de-franca-lima">
+    <Document title={`cv-${pdfSlug || "curriculo"}`}>
       <Page size="A4" style={styles.page}>
         {/* 1. TOPO FIXO POR TEMPLATE (Repete em todas as páginas) */}
         {template === "geometric" && (
@@ -311,7 +318,7 @@ export const ResumePDFTemplate: React.FC<ResumePDFTemplateProps> = ({
           <View style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 18, backgroundColor: "#0F172A", justifyContent: "center", alignItems: "center" }} fixed>
             <View style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, backgroundColor: "#2563EB" }} />
             <Text style={{ fontSize: 7, color: "#94A3B8" }}>
-              Renato de França Lima • Currículo Profissional N2/N3 • Padrão A4 Oficial
+              {data.personalInfo.fullName || "Currículo Profissional"} • Padrão A4 Oficial
             </Text>
           </View>
         )}
@@ -343,10 +350,12 @@ export const ResumePDFTemplate: React.FC<ResumePDFTemplateProps> = ({
         <View style={dividerStyle} />
 
         {/* 4. RESUMO PROFISSIONAL (Indivisível) */}
-        <View wrap={false}>
-          <Text style={sectionTitleStyle}>RESUMO PROFISSIONAL</Text>
-          <Text style={styles.summaryText}>{data.summary}</Text>
-        </View>
+        {Boolean(data.summary?.trim()) && (
+          <View wrap={false}>
+            <Text style={sectionTitleStyle}>RESUMO PROFISSIONAL</Text>
+            <Text style={styles.summaryText}>{data.summary}</Text>
+          </View>
+        )}
 
         {/* 5. EXPERIÊNCIAS PROFISSIONAIS */}
         {data.experiences.length > 0 && (

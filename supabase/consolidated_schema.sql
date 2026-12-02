@@ -58,6 +58,9 @@ create table if not exists public.profiles (
   age text,
   linkedin_url text,
   github_url text,
+  is_active boolean not null default true,
+  must_change_password boolean not null default false,
+  daily_ai_quota int not null default 10 check (daily_ai_quota >= 0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -290,17 +293,22 @@ create table if not exists public.daily_job_radar_items (
 create index if not exists idx_daily_job_radar_items_user_triage
   on public.daily_job_radar_items(user_id, triage_status, created_at desc);
 
+-- 15c. Controle Atômico de Cota Diária de IA (corte America/Sao_Paulo)
+create table if not exists public.ai_daily_usage (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  usage_date date not null default (timezone('America/Sao_Paulo', now())::date),
+  used_count int not null default 0 check (used_count >= 0),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, usage_date)
+);
+
 -- ==============================================================================
 -- 16. INSERIR PERFIS RETROATIVOS PARA CONTAS JÁ CRIADAS
 -- ==============================================================================
-insert into public.profiles (id, full_name, target_role, phone, city, age)
-select 
+insert into public.profiles (id, full_name)
+select
   id,
-  coalesce(raw_user_meta_data->>'full_name', 'Renato de França Lima'),
-  'ANALISTA DE SUPORTE | MICROSOFT 365 | AZURE',
-  '(61) 9935-3163',
-  'SAMAMBAIA, DF.',
-  '28 ANOS'
+  coalesce(nullif(trim(raw_user_meta_data->>'full_name'), ''), '')
 from auth.users
 on conflict (id) do nothing;
 
@@ -310,22 +318,55 @@ from auth.users
 on conflict do nothing;
 
 -- ==============================================================================
--- 17. TRIGGERS E AUTOMAÇÕES
+-- 17. TRIGGERS, FUNÇÕES DE RBAC & RPCs ATÔMICAS
 -- ==============================================================================
+create or replace function public.is_supervisor(uid uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.user_roles ur
+    where ur.user_id = uid
+      and ur.role = 'admin'
+  );
+$$;
+
+revoke all on function public.is_supervisor(uuid) from public;
+grant execute on function public.is_supervisor(uuid) to authenticated, service_role;
+
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
 security definer set search_path = public
 as $$
+declare
+  v_full_name text;
+  v_is_active boolean;
+  v_must_change boolean;
+  v_quota int;
 begin
-  insert into public.profiles (id, full_name, target_role, phone, city, age)
+  v_full_name := coalesce(nullif(trim(new.raw_user_meta_data->>'full_name'), ''), '');
+  v_is_active := coalesce((new.raw_user_meta_data->>'created_by_supervisor')::boolean, false);
+  v_must_change := coalesce((new.raw_user_meta_data->>'must_change_password')::boolean, false);
+  v_quota := greatest(coalesce((new.raw_user_meta_data->>'daily_ai_quota')::int, 10), 0);
+
+  insert into public.profiles (
+    id,
+    full_name,
+    is_active,
+    must_change_password,
+    daily_ai_quota
+  )
   values (
     new.id,
-    coalesce(new.raw_user_meta_data->>'full_name', 'Renato de França Lima'),
-    'ANALISTA DE SUPORTE | MICROSOFT 365 | AZURE',
-    '(61) 9935-3163',
-    'SAMAMBAIA, DF.',
-    '28 ANOS'
+    v_full_name,
+    v_is_active,
+    v_must_change,
+    v_quota
   )
   on conflict (id) do nothing;
 
@@ -336,6 +377,199 @@ begin
   return new;
 end;
 $$;
+
+create or replace function public.consume_ai_quota(p_user_id uuid)
+returns table (
+  allowed boolean,
+  used_count int,
+  daily_limit int,
+  remaining int
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_is_active boolean;
+  v_limit int;
+  v_is_sup boolean;
+  v_today date := timezone('America/Sao_Paulo', now())::date;
+  v_used int := 0;
+begin
+  select p.is_active, p.daily_ai_quota
+    into v_is_active, v_limit
+  from public.profiles p
+  where p.id = p_user_id
+  for update;
+
+  if not found or not v_is_active then
+    return query select false, 0, 0, 0;
+    return;
+  end if;
+
+  v_is_sup := public.is_supervisor(p_user_id);
+
+  if v_is_sup then
+    insert into public.ai_daily_usage (user_id, usage_date, used_count, updated_at)
+    values (p_user_id, v_today, 1, now())
+    on conflict (user_id, usage_date)
+    do update set
+      used_count = public.ai_daily_usage.used_count + 1,
+      updated_at = now()
+    returning public.ai_daily_usage.used_count into v_used;
+
+    return query select true, v_used, v_limit, 999999;
+    return;
+  end if;
+
+  if v_limit <= 0 then
+    select coalesce(u.used_count, 0)
+      into v_used
+    from public.ai_daily_usage u
+    where u.user_id = p_user_id
+      and u.usage_date = v_today;
+
+    return query select false, coalesce(v_used, 0), v_limit, 0;
+    return;
+  end if;
+
+  insert into public.ai_daily_usage (user_id, usage_date, used_count, updated_at)
+  values (p_user_id, v_today, 1, now())
+  on conflict (user_id, usage_date)
+  do update set
+    used_count = public.ai_daily_usage.used_count + 1,
+    updated_at = now()
+  where public.ai_daily_usage.used_count < v_limit
+  returning public.ai_daily_usage.used_count into v_used;
+
+  if found then
+    return query select true, v_used, v_limit, greatest(v_limit - v_used, 0);
+    return;
+  end if;
+
+  select coalesce(u.used_count, v_limit)
+    into v_used
+  from public.ai_daily_usage u
+  where u.user_id = p_user_id
+    and u.usage_date = v_today;
+
+  return query select false, coalesce(v_used, v_limit), v_limit, 0;
+end;
+$$;
+
+revoke all on function public.consume_ai_quota(uuid) from public, anon, authenticated;
+grant execute on function public.consume_ai_quota(uuid) to service_role;
+
+create or replace function public.save_master_profile(p_profile jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_is_active boolean;
+  v_pi jsonb := coalesce(p_profile->'personalInfo', '{}'::jsonb);
+begin
+  if v_uid is null then
+    raise exception 'Usuário não autenticado.';
+  end if;
+
+  select p.is_active
+    into v_is_active
+  from public.profiles p
+  where p.id = v_uid;
+
+  if not found or not v_is_active then
+    raise exception 'Conta inativa ou aguardando aprovação do supervisor.';
+  end if;
+
+  update public.profiles
+  set
+    full_name = coalesce(nullif(trim(v_pi->>'fullName'), ''), ''),
+    target_role = nullif(trim(v_pi->>'targetRoleOrTags'), ''),
+    phone = nullif(trim(v_pi->>'phone'), ''),
+    city = nullif(trim(v_pi->>'city'), ''),
+    age = nullif(trim(v_pi->>'age'), ''),
+    linkedin_url = nullif(trim(v_pi->>'linkedin'), ''),
+    github_url = nullif(trim(v_pi->>'github'), ''),
+    updated_at = now()
+  where id = v_uid;
+
+  delete from public.master_facts
+  where user_id = v_uid;
+
+  insert into public.master_facts (user_id, type, data, position)
+  values (
+    v_uid,
+    'personal_info',
+    jsonb_build_object(
+      'personalInfo', v_pi,
+      'summary', coalesce(p_profile->'summary', '""'::jsonb),
+      'languages', coalesce(p_profile->'languages', '[]'::jsonb),
+      'additionalInfo', coalesce(p_profile->'additionalInfo', '[]'::jsonb)
+    ),
+    0
+  );
+
+  insert into public.master_facts (user_id, type, data, position)
+  select v_uid, 'experience', elem, 10 + (ord::int - 1)
+  from jsonb_array_elements(coalesce(p_profile->'experiences', '[]'::jsonb)) with ordinality as t(elem, ord);
+
+  insert into public.master_facts (user_id, type, data, position)
+  select v_uid, 'education', elem, 30 + (ord::int - 1)
+  from jsonb_array_elements(coalesce(p_profile->'education', '[]'::jsonb)) with ordinality as t(elem, ord);
+
+  insert into public.master_facts (user_id, type, data, position)
+  select v_uid, 'certification', elem, 50 + (ord::int - 1)
+  from jsonb_array_elements(coalesce(p_profile->'certifications', '[]'::jsonb)) with ordinality as t(elem, ord);
+
+  insert into public.master_facts (user_id, type, data, position)
+  select v_uid, 'skill', elem, 70 + (ord::int - 1)
+  from jsonb_array_elements(coalesce(p_profile->'skills', '[]'::jsonb)) with ordinality as t(elem, ord);
+
+  insert into public.master_facts (user_id, type, data, position)
+  select v_uid, 'project', elem, 90 + (ord::int - 1)
+  from jsonb_array_elements(coalesce(p_profile->'projects', '[]'::jsonb)) with ordinality as t(elem, ord);
+end;
+$$;
+
+revoke all on function public.save_master_profile(jsonb) from public;
+grant execute on function public.save_master_profile(jsonb) to authenticated, service_role;
+
+create or replace function public.clear_must_change_password()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_is_active boolean;
+begin
+  if v_uid is null then
+    raise exception 'Usuário não autenticado.';
+  end if;
+
+  select p.is_active
+    into v_is_active
+  from public.profiles p
+  where p.id = v_uid;
+
+  if not found or not v_is_active then
+    raise exception 'Conta inativa.';
+  end if;
+
+  update public.profiles
+  set
+    must_change_password = false,
+    updated_at = now()
+  where id = v_uid;
+end;
+$$;
+
+revoke all on function public.clear_must_change_password() from public;
+grant execute on function public.clear_must_change_password() to authenticated, service_role;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
@@ -408,13 +642,28 @@ alter table public.email_logs enable row level security;
 alter table public.ai_generations enable row level security;
 alter table public.daily_job_radar_runs enable row level security;
 alter table public.daily_job_radar_items enable row level security;
+alter table public.ai_daily_usage enable row level security;
 
 -- Policies
 drop policy if exists "profiles_select_own" on public.profiles;
 create policy "profiles_select_own" on public.profiles for select using (auth.uid() = id);
 
 drop policy if exists "profiles_update_own" on public.profiles;
-create policy "profiles_update_own" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
+
+drop policy if exists "profiles_select_supervisor" on public.profiles;
+create policy "profiles_select_supervisor" on public.profiles for select using (public.is_supervisor(auth.uid()));
+
+drop policy if exists "user_roles_select_own" on public.user_roles;
+create policy "user_roles_select_own" on public.user_roles for select using (auth.uid() = user_id);
+
+drop policy if exists "user_roles_select_supervisor" on public.user_roles;
+create policy "user_roles_select_supervisor" on public.user_roles for select using (public.is_supervisor(auth.uid()));
+
+drop policy if exists "ai_daily_usage_select_own" on public.ai_daily_usage;
+create policy "ai_daily_usage_select_own" on public.ai_daily_usage for select using (auth.uid() = user_id);
+
+drop policy if exists "ai_daily_usage_select_supervisor" on public.ai_daily_usage;
+create policy "ai_daily_usage_select_supervisor" on public.ai_daily_usage for select using (public.is_supervisor(auth.uid()));
 
 drop policy if exists "resumes_all_own" on public.resumes;
 create policy "resumes_all_own" on public.resumes for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
@@ -440,26 +689,36 @@ create policy "jobs_all_own" on public.jobs for all using (auth.uid() = user_id)
 drop policy if exists "job_applications_all_own" on public.job_applications;
 create policy "job_applications_all_own" on public.job_applications for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "job_applications_select_supervisor" on public.job_applications;
+create policy "job_applications_select_supervisor" on public.job_applications for select using (public.is_supervisor(auth.uid()));
+
 drop policy if exists "resume_versions_all_own" on public.resume_versions;
 create policy "resume_versions_all_own" on public.resume_versions for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 drop policy if exists "status_history_select_own" on public.application_status_history;
 create policy "status_history_select_own" on public.application_status_history for select using (auth.uid() = user_id);
 
+drop policy if exists "ms_connections_supervisor_own" on public.ms_connections;
+create policy "ms_connections_supervisor_own" on public.ms_connections for all using (auth.uid() = user_id and public.is_supervisor(auth.uid())) with check (auth.uid() = user_id and public.is_supervisor(auth.uid()));
+
 drop policy if exists "email_logs_all_own" on public.email_logs;
-create policy "email_logs_all_own" on public.email_logs for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "email_logs_supervisor_own" on public.email_logs;
+create policy "email_logs_supervisor_own" on public.email_logs for all using (auth.uid() = user_id and public.is_supervisor(auth.uid())) with check (auth.uid() = user_id and public.is_supervisor(auth.uid()));
 
 drop policy if exists "ai_generations_all_own" on public.ai_generations;
 create policy "ai_generations_all_own" on public.ai_generations for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
 drop policy if exists "daily_job_radar_runs_select_own" on public.daily_job_radar_runs;
-create policy "daily_job_radar_runs_select_own" on public.daily_job_radar_runs for select using (auth.uid() = user_id);
+drop policy if exists "daily_job_radar_runs_supervisor_own" on public.daily_job_radar_runs;
+create policy "daily_job_radar_runs_supervisor_own" on public.daily_job_radar_runs for select using (auth.uid() = user_id and public.is_supervisor(auth.uid()));
 
 drop policy if exists "daily_job_radar_items_select_own" on public.daily_job_radar_items;
-create policy "daily_job_radar_items_select_own" on public.daily_job_radar_items for select using (auth.uid() = user_id);
+drop policy if exists "daily_job_radar_items_select_supervisor_own" on public.daily_job_radar_items;
+create policy "daily_job_radar_items_select_supervisor_own" on public.daily_job_radar_items for select using (auth.uid() = user_id and public.is_supervisor(auth.uid()));
 
 drop policy if exists "daily_job_radar_items_update_own" on public.daily_job_radar_items;
-create policy "daily_job_radar_items_update_own" on public.daily_job_radar_items for update using (auth.uid() = user_id) with check (auth.uid() = user_id);
+drop policy if exists "daily_job_radar_items_update_supervisor_own" on public.daily_job_radar_items;
+create policy "daily_job_radar_items_update_supervisor_own" on public.daily_job_radar_items for update using (auth.uid() = user_id and public.is_supervisor(auth.uid())) with check (auth.uid() = user_id and public.is_supervisor(auth.uid()));
 
 -- ==============================================================================
 -- 19. BUCKETS DE ARMAZENAMENTO (STORAGE)

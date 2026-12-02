@@ -185,8 +185,7 @@ As variáveis de ambiente do client-side devem seguir o prefixo `VITE_` para fic
 | ----- | ----- | ----- |
 | `VITE_SUPABASE_URL` | URL do projeto Supabase | `https://your-project.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | Chave pública `anon` do Supabase (protegida por RLS) | `your-anon-key` |
-| `VITE_GEMINI_API_KEY` | Chave Gemini client-side *(legado/fallback — migrar chamadas sensíveis para Edge Functions)* | `your-gemini-api-key` |
-| `GEMINI_API_KEY` | Chave Gemini usada exclusivamente no servidor / Supabase Edge Function (`analyze-job`) | `your-gemini-api-key` |
+| `GEMINI_API_KEY` | Chave Gemini usada exclusivamente no servidor / Supabase Edge Functions (`analyze-job`, `analyze-skill`, `daily-ai-jobs-radar`) | `your-gemini-api-key` |
 | `ADZUNA_APP_ID` | ID da aplicação Adzuna BR (EXCLUSIVO Supabase Edge Secrets para `daily-ai-jobs-radar`, nunca `VITE_`) | `your-adzuna-app-id` |
 | `ADZUNA_APP_KEY` | Chave da aplicação Adzuna BR (EXCLUSIVO Supabase Edge Secrets para `daily-ai-jobs-radar`, nunca `VITE_`) | `your-adzuna-app-key` |
 
@@ -200,7 +199,8 @@ As variáveis de ambiente do client-side devem seguir o prefixo `VITE_` para fic
 CVCerto/
 ├── 00-anything/               # Diretório OBRIGATÓRIO para drafts, specs, relatórios EGM e notas
 │   ├── 01 - setup agents e base 2026-11-26/ # Subpasta de isolamento da adequação inicial
-│   └── 02 - pesquisa-diaria-vagas-ia 2026-11-26/ # Specs, revisões EGM e issues do Radar Diário IA
+│   ├── 02 - pesquisa-diaria-vagas-ia 2026-11-26/ # Specs, revisões EGM e issues do Radar Diário IA
+│   └── 03 - rbac-supervisor-e-banco 2026-12-02/ # Specs, revisões EGM e relatórios do RBAC & Supervisor
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -223,17 +223,25 @@ CVCerto/
 │   ├── migrations/
 │   │   ├── 001_initial_schema.sql
 │   │   ├── 002_storage_setup.sql
-│   │   └── 003_daily_job_radar.sql
+│   │   ├── 003_daily_job_radar.sql
+│   │   └── 004_rbac_supervisor_quotas.sql
 │   └── functions/
+│       ├── _shared/
+│       │   └── auth.ts        # Helper compartilhado (CORS, JWT, is_active, is_supervisor, consume_ai_quota)
 │       ├── analyze-job/
 │       │   └── index.ts
-│       └── daily-ai-jobs-radar/
-│           ├── index.ts
-│           ├── adapters/JobSourceAdapter.ts
-│           └── filters/deterministicFilter.ts
+│       ├── analyze-skill/
+│       │   └── index.ts
+│       ├── daily-ai-jobs-radar/
+│       │   ├── index.ts
+│       │   ├── adapters/JobSourceAdapter.ts
+│       │   └── filters/deterministicFilter.ts
+│       └── supervisor-users/
+│           └── index.ts
 ├── tests/                     # Testes funcionais e fluxos E2E com Playwright
 │   └── e2e/
 │       ├── radar.spec.ts      # Validação E2E do Radar Diário de Vagas IA (filtros, descarte, Kanban, JobAnalyzer)
+│       ├── rbac-supervisor.spec.ts # Validação E2E de RBAC, Gates, Perfil Zerado, Sync -> Preview e Painel Supervisor
 │       └── rotas.spec.ts      # Validação funcional das rotas públicas/protegidas e renderização
 └── src/
     ├── main.tsx               # Bootstrap da aplicação + registro do Service Worker (PWA)
@@ -242,15 +250,15 @@ CVCerto/
     ├── components/            # Componentes utilitários globais (ex.: InstallAppButton.tsx)
     ├── context/               # Contextos React globais (AuthContext.tsx, ToastContext.tsx)
     ├── domain/                # Camada de Domínio (Clean Architecture)
-    │   ├── entities/          # Schemas Zod e tipos (Resume.ts, JobAnalysis.ts, DailyJobRadar.ts)
+    │   ├── entities/          # Schemas Zod e tipos (Resume.ts, JobAnalysis.ts, DailyJobRadar.ts, UserAccess.ts)
     │   ├── rules/             # Regras puras (FactAntiHallucinationValidator.ts, ResumeTailoringEngine.ts)
     │   └── services/          # Serviços de domínio (AtsTextFormatter.ts)
     ├── infrastructure/        # Camada de Infraestrutura (integrações externas)
     │   ├── ai/                # AiJobAnalysisService.ts, AiSkillAnalysisService.ts
     │   ├── mail/              # OutlookGraphMailService.ts
-    │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar)
+    │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar, Supervisor)
     ├── presentation/          # Camada de Apresentação
-    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DailyAiJobsRadar, etc.
+    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, etc.
     │   └── templates/         # ResumePDFTemplate.tsx (@react-pdf/renderer)
     ├── rotas/                 # Roteamento declarativo
     │   ├── AppRoutes.tsx      # BrowserRouter com /login, / (protegida) e fallback *
@@ -313,7 +321,8 @@ main.tsx (PWA registerSW)
 ### Entidades principais:
 | Entidade | Schema / Tipo | Onde é persistida / consumida |
 | ----- | ----- | ----- |
-| **ResumeData** | `ResumeDataSchema` (`src/domain/entities/Resume.ts`) | `MasterProfileRepository` (Supabase) / `MASTER_PROFILE` fallback / `Home.tsx` |
+| **ResumeData** | `ResumeDataSchema`, `ReadyResumeSchema`, `EMPTY_RESUME_DATA` (`src/domain/entities/Resume.ts`) | `MasterProfileRepository` (Supabase RPC `save_master_profile`) / `Home.tsx` |
+| **UserAccessProfile / SupervisorUserItem** | `AppRole`, `AiQuotaStatus` (`src/domain/entities/UserAccess.ts`) | `AuthContext.tsx` / `SupervisorRepository.ts` / `SupervisorPanel.tsx` / `ai_daily_usage` |
 | **JobAnalysis & Dossiê** | `JobAnalysisSchema`, `FullInterviewDossierSchema` (`src/domain/entities/JobAnalysis.ts`) | `AiJobAnalysisService` + Edge Function `analyze-job` / `JobAnalyzer.tsx` / `InterviewPrepModal.tsx` |
 | **ApplicationItem** | `ApplicationStatus` (`src/shared/types/database.types.ts`) | `JobApplicationsRepository` (Supabase) / `ApplicationsKanban.tsx` / `DashboardMetrics.tsx` |
 | **ResumeVersion** | Versões adaptadas por vaga | `ResumeVersionsRepository` (Supabase) / `ResumeDiffModal.tsx` |
@@ -464,3 +473,9 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-11-26 | Agente IA | **SIR-178 (Fase 3 — Radar Diário IA):** Criação da Edge Function `supabase/functions/daily-ai-jobs-radar/index.ts` com autenticação JWT, guard de `master_facts` vazio (`missing_profile`), trava atômica em `America/Sao_Paulo`, deduplicação contra `public.jobs` e triagem em lote único (até 12 vagas) no Gemini + Zod. |
 | 2026-11-26 | Agente IA | **SIR-179 (Fase 5 — Radar Diário IA):** Criação de `DailyAiJobsRadar.tsx` (`*Stl` + `theme.ts`), atualização dos 5 `searchUrl` de `JobPortalsView.tsx` para IA, suporte a `initialDraft`/`workModel` consume-once em `JobAnalyzer.tsx` e integração com `Home.tsx` (`rascunho` + sync Kanban). |
 | 2026-11-26 | Agente IA | **SIR-180 (Fase 6 — Radar Diário IA):** Criação de `tests/e2e/radar.spec.ts` (Playwright E2E com sessão e rotas Supabase mockadas), exposição da coluna `Rascunho` em `ApplicationsKanban.tsx`, documentação do Radar IA em `README.md` e sincronização final de `AGENTS.md` + `graphify`. |
+| 2026-12-02 | Agente IA | **SIR-268 (Fase 1 — RBAC, Supervisor & Cotas):** Criação de `supabase/migrations/004_rbac_supervisor_quotas.sql` (`is_supervisor()`, `handle_new_user()` sem PII, `ai_daily_usage`, `consume_ai_quota()`, `save_master_profile()`, `clear_must_change_password()`, remoção de `profiles_update_own` e RLS restritiva), paridade em `consolidated_schema.sql` e tipagem em `database.types.ts`. |
+| 2026-12-02 | Agente IA | **SIR-269 (Fase 2 — Edge Functions RBAC & Cotas):** Criação de `supabase/functions/_shared/auth.ts`, `supervisor-users/index.ts` (CRUD admin, ban/signOut na desativação, métricas) e `analyze-skill/index.ts`; endurecimento de `analyze-job/index.ts` (JWT, cota e `ai_generations`) e `daily-ai-jobs-radar/index.ts` (acesso `403` restrito ao supervisor). |
+| 2026-12-02 | Agente IA | **SIR-270 (Fase 3 — Onboarding Zerado & Sync Perfil Mestre -> Currículo):** Adição de `EMPTY_RESUME_DATA`, `ReadyResumeSchema` e `validateProfileReadiness()` em `Resume.ts`; remoção de `MASTER_PROFILE` e uso da RPC `save_master_profile` em `MasterProfileRepository.ts`; remoção de cabeçalho/rodapé/títulos/nomes hardcoded em `ResumeCanvas.tsx`, `ResumePDFTemplate.tsx` e `AtsTextFormatter.ts`. |
+| 2026-12-02 | Agente IA | **SIR-271 (Fase 4 — RBAC, Gates & Painel do Supervisor):** Criação de `UserAccess.ts`, `SupervisorRepository.ts`, `ForcePasswordChangeGate.tsx`, `PendingApprovalGate.tsx`, `ProfileReadinessBanner.tsx` e `SupervisorPanel.tsx` (`*Stl`); remoção de `VITE_GEMINI_API_KEY`/PII de `AiJobAnalysisService.ts` e `AiSkillAnalysisService.ts`; evolução de `AuthContext.tsx` (fail-closed) e `ProtectedRoute.tsx`. |
+| 2026-12-02 | Agente IA | **SIR-272 (Fase 5 — Integração RBAC na UI):** Ocultação de `portals`/`email` e exibição de `supervisor` + badge `IA Hoje` + aviso de transparência em `WorkspaceLayout.tsx`; `fileName` e `key` reativos no PDF (`WorkspaceLayout.tsx` e `ApplicationsKanban.tsx`); integração de `ProfileReadinessBanner` e saldo em `JobAnalyzer.tsx` e `NewSkillView.tsx`; remoção de `MASTER_PROFILE` e propagação de erros em `Home.tsx`; aviso de validação pendente em `Login.tsx`. |
+| 2026-12-02 | Agente IA | **SIR-273 (Fase 6 — E2E RBAC/Supervisor, Docs & Graphify):** Atualização de `tests/e2e/radar.spec.ts` com mocks RBAC, criação de `tests/e2e/rbac-supervisor.spec.ts`, deduplicação de `vite.config.ts` (`dedupe`), limpeza de `.env.example`, atualização de `README.md`, `AGENTS.md` e `npm run graphify`. |

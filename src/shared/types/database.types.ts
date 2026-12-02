@@ -47,6 +47,9 @@ export interface Database {
           age: string | null;
           linkedin_url: string | null;
           github_url: string | null;
+          is_active: boolean;
+          must_change_password: boolean;
+          daily_ai_quota: number;
           created_at: string;
           updated_at: string;
         };
@@ -59,10 +62,26 @@ export interface Database {
           age?: string | null;
           linkedin_url?: string | null;
           github_url?: string | null;
+          is_active?: boolean;
+          must_change_password?: boolean;
+          daily_ai_quota?: number;
           created_at?: string;
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['profiles']['Insert']>;
+        Relationships: [];
+      };
+      user_roles: {
+        Row: {
+          user_id: string;
+          role: AppRole;
+        };
+        Insert: {
+          user_id: string;
+          role?: AppRole;
+        };
+        Update: Partial<Database['public']['Tables']['user_roles']['Insert']>;
+        Relationships: [];
       };
       master_facts: {
         Row: {
@@ -88,6 +107,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['master_facts']['Insert']>;
+        Relationships: [];
       };
       jobs: {
         Row: {
@@ -115,6 +135,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['jobs']['Insert']>;
+        Relationships: [];
       };
       job_applications: {
         Row: {
@@ -158,6 +179,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['job_applications']['Insert']>;
+        Relationships: [];
       };
       resume_versions: {
         Row: {
@@ -189,6 +211,7 @@ export interface Database {
           created_at?: string;
         };
         Update: Partial<Database['public']['Tables']['resume_versions']['Insert']>;
+        Relationships: [];
       };
       email_logs: {
         Row: {
@@ -218,6 +241,7 @@ export interface Database {
           sent_at?: string;
         };
         Update: Partial<Database['public']['Tables']['email_logs']['Insert']>;
+        Relationships: [];
       };
       daily_job_radar_runs: {
         Row: {
@@ -241,6 +265,7 @@ export interface Database {
           finished_at?: string | null;
         };
         Update: Partial<Database['public']['Tables']['daily_job_radar_runs']['Insert']>;
+        Relationships: [];
       };
       daily_job_radar_items: {
         Row: {
@@ -294,6 +319,53 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['daily_job_radar_items']['Insert']>;
+        Relationships: [];
+      };
+      ai_daily_usage: {
+        Row: {
+          user_id: string;
+          usage_date: string;
+          used_count: number;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          usage_date?: string;
+          used_count?: number;
+          updated_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['ai_daily_usage']['Insert']>;
+        Relationships: [];
+      };
+    };
+    Views: Record<string, never>;
+    Enums: {
+      app_role: AppRole;
+      work_model: WorkModel;
+      application_status: ApplicationStatus;
+      fact_type: FactType;
+    };
+    Functions: {
+      is_supervisor: {
+        Args: { uid: string };
+        Returns: boolean;
+      };
+      consume_ai_quota: {
+        Args: { p_user_id: string };
+        Returns: {
+          allowed: boolean;
+          used_count: number;
+          daily_limit: number;
+          remaining: number;
+        }[];
+      };
+      save_master_profile: {
+        Args: { p_profile: Json };
+        Returns: undefined;
+      };
+      clear_must_change_password: {
+        Args: Record<PropertyKey, never>;
+        Returns: undefined;
       };
     };
   };

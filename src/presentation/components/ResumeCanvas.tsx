@@ -596,16 +596,27 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
           )}
 
           <ResumeHeader>
-            <FullName>{data.personalInfo.fullName}</FullName>
-            <TargetRole>{data.personalInfo.targetRoleOrTags}</TargetRole>
+            <FullName>{data.personalInfo.fullName || "Seu Nome Completo"}</FullName>
+            <TargetRole>
+              {data.personalInfo.targetRoleOrTags || "Cargo Alvo | Principais Especialidades"}
+            </TargetRole>
             <ContactInfo>
-              SAMAMBAIA, DF. | (61) 9935-3163 | RFRANCA.LIMA@OUTLOOK.COM | 28 ANOS
+              {[
+                data.personalInfo.city,
+                data.personalInfo.phone,
+                data.personalInfo.email,
+                data.personalInfo.age,
+                data.personalInfo.linkedin,
+                data.personalInfo.github,
+              ]
+                .filter((item): item is string => Boolean(item && item.trim()))
+                .join(" | ") || "Preencha seus dados de contato em Editar Perfil Mestre"}
             </ContactInfo>
             <SectionDivider $template={currentTemplate} />
           </ResumeHeader>
 
           {/* Resumo Profissional */}
-          {visibleSections.summary !== false && (
+          {visibleSections.summary !== false && Boolean(data.summary?.trim()) && (
             <Section>
               <SectionTitle $template={currentTemplate}>RESUMO PROFISSIONAL</SectionTitle>
               <SummaryText>{data.summary}</SummaryText>
@@ -645,7 +656,7 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 20, backgroundColor: "#0f172a", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, backgroundColor: "#2563eb" }} />
               <span style={{ fontSize: "0.68rem", color: "#94a3b8" }}>
-                Renato de França Lima • Currículo Profissional N2/N3 • Padrão A4 Oficial
+                {data.personalInfo.fullName || "Currículo Profissional"} • Padrão A4 Oficial
               </span>
             </div>
           )}
@@ -827,7 +838,7 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
             <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, height: 20, backgroundColor: "#0f172a", display: "flex", alignItems: "center", justifyContent: "center" }}>
               <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, backgroundColor: "#2563eb" }} />
               <span style={{ fontSize: "0.68rem", color: "#94a3b8" }}>
-                Renato de França Lima • Currículo Profissional N2/N3 • Padrão A4 Oficial
+                {data.personalInfo.fullName || "Currículo Profissional"} • Padrão A4 Oficial
               </span>
             </div>
           )}
