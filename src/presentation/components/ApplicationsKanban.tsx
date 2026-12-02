@@ -544,12 +544,21 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
 
                   <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
                     <PDFDownloadLink
+                      key={`${app.id}-${JSON.stringify(app.tailored_resume || masterProfile)}`}
                       document={
                         <ResumePDFTemplate
                           data={app.tailored_resume || masterProfile}
                         />
                       }
-                      fileName="cv-renato-de-franca-lima.pdf"
+                      fileName={`cv-${(
+                        (app.tailored_resume || masterProfile).personalInfo.fullName ||
+                        "curriculo"
+                      )
+                        .toLowerCase()
+                        .normalize("NFD")
+                        .replace(/[\u0300-\u036f]/g, "")
+                        .replace(/[^a-z0-9]+/g, "-")
+                        .replace(/^-|-$/g, "")}-${app.id}.pdf`}
                       style={{ textDecoration: "none", flex: 1 }}
                     >
                       {({ loading }) => (

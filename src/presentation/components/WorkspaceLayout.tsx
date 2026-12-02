@@ -23,18 +23,33 @@ import {
   GitCompare,
   Globe,
   GraduationCap,
+  Shield,
 } from "lucide-react";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import type { ResumeData } from "../../domain/entities/Resume";
+import type { AiQuotaStatus } from "../../domain/entities/UserAccess";
 import { ResumePDFTemplate, type ResumeTemplateType } from "../templates/ResumePDFTemplate";
 import { AtsTextFormatter } from "../../domain/services/AtsTextFormatter";
 import { useToast } from "../../context/ToastContext";
 import { ResumeDiffModal } from "./ResumeDiffModal";
 
+export type WorkspaceTab =
+  | "preview"
+  | "analyze"
+  | "kanban"
+  | "metrics"
+  | "email"
+  | "edit"
+  | "portals"
+  | "skill"
+  | "supervisor";
+
 export interface WorkspaceLayoutProps {
-  currentTab: "preview" | "analyze" | "kanban" | "metrics" | "email" | "edit" | "portals" | "skill";
-  onTabChange: (tab: "preview" | "analyze" | "kanban" | "metrics" | "email" | "edit" | "portals" | "skill") => void;
+  currentTab: WorkspaceTab;
+  onTabChange: (tab: WorkspaceTab) => void;
   userEmail?: string;
+  isSupervisor?: boolean;
+  aiQuota?: AiQuotaStatus;
   onSignOut: () => void;
   masterResume: ResumeData;
   activeResume: ResumeData;
@@ -381,6 +396,8 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   currentTab,
   onTabChange,
   userEmail,
+  isSupervisor = false,
+  aiQuota,
   onSignOut,
   masterResume,
   activeResume,
@@ -397,6 +414,15 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
+
+  const pdfSlug = (activeResume.personalInfo.fullName || "curriculo")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  const pdfFileName = `cv-${pdfSlug || "curriculo"}.pdf`;
+  const pdfCacheKey = `${template}-${JSON.stringify(activeResume)}`;
 
   const handleCopyAtsText = async () => {
     const success = await AtsTextFormatter.copyAtsTextToClipboard(activeResume);
@@ -434,6 +460,14 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             <CheckCircle2 size={13} />
             <span>100% Compatível com ATS</span>
           </StatusPill>
+          {!isSupervisor && aiQuota && (
+            <StatusPill>
+              <Sparkles size={13} />
+              <span>
+                IA Hoje: {aiQuota.usedToday}/{aiQuota.dailyLimit}
+              </span>
+            </StatusPill>
+          )}
           <SyncIndicator>
             <Database size={12} />
             <span>Sincronizado</span>
@@ -444,8 +478,9 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           <div style={{ position: "relative" }}>
             <div style={{ display: "flex", gap: 2 }}>
               <PDFDownloadLink
+                key={pdfCacheKey}
                 document={<ResumePDFTemplate data={activeResume} template={template} />}
-                fileName="cv-renato-de-franca-lima.pdf"
+                fileName={pdfFileName}
                 style={{ textDecoration: "none" }}
               >
                 {({ loading }) => (
@@ -598,6 +633,19 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
                 <Printer size={14} /> Imprimir / PDF
               </button>
               <div style={{ height: 1, backgroundColor: "#f1f5f9", margin: "4px 0" }} />
+              <div
+                style={{
+                  padding: "8px 14px",
+                  fontSize: "0.72rem",
+                  lineHeight: 1.4,
+                  color: "#64748b",
+                  maxWidth: 230,
+                }}
+              >
+                Conta gerenciada pelo supervisor (acompanha consumo diário de IA e vagas enviadas).
+                Seu currículo permanece privado.
+              </div>
+              <div style={{ height: 1, backgroundColor: "#f1f5f9", margin: "4px 0" }} />
               <button
                 type="button"
                 onClick={onSignOut}
@@ -645,13 +693,15 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           <span>CRM Candidaturas</span>
           <span className="count-badge">{applicationsCount}</span>
         </TabItem>
-        <TabItem
-          $active={currentTab === "portals"}
-          onClick={() => onTabChange("portals")}
-        >
-          <Globe size={15} />
-          <span>Portais de Vagas</span>
-        </TabItem>
+        {isSupervisor && (
+          <TabItem
+            $active={currentTab === "portals"}
+            onClick={() => onTabChange("portals")}
+          >
+            <Globe size={15} />
+            <span>Portais de Vagas</span>
+          </TabItem>
+        )}
         <TabItem
           $active={currentTab === "metrics"}
           onClick={() => onTabChange("metrics")}
@@ -659,13 +709,15 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           <LayoutDashboard size={15} />
           <span>Dashboard</span>
         </TabItem>
-        <TabItem
-          $active={currentTab === "email"}
-          onClick={() => onTabChange("email")}
-        >
-          <Mail size={15} />
-          <span>Disparo Outlook</span>
-        </TabItem>
+        {isSupervisor && (
+          <TabItem
+            $active={currentTab === "email"}
+            onClick={() => onTabChange("email")}
+          >
+            <Mail size={15} />
+            <span>Disparo Outlook</span>
+          </TabItem>
+        )}
         <TabItem
           $active={currentTab === "edit"}
           onClick={() => onTabChange("edit")}
@@ -680,6 +732,15 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
           <GraduationCap size={15} />
           <span>Nova Habilidade</span>
         </TabItem>
+        {isSupervisor && (
+          <TabItem
+            $active={currentTab === "supervisor"}
+            onClick={() => onTabChange("supervisor")}
+          >
+            <Shield size={15} />
+            <span>Painel Supervisor</span>
+          </TabItem>
+        )}
       </SubHeader>
 
       {/* 3. Área de Trabalho */}
