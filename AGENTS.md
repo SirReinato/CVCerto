@@ -227,12 +227,18 @@ CVCerto/
 │   │   ├── 003_daily_job_radar.sql
 │   │   └── 004_rbac_supervisor_quotas.sql
 │   └── functions/
+│       ├── _shared/
+│       │   └── auth.ts        # Helper compartilhado (CORS, JWT, is_active, is_supervisor, consume_ai_quota)
 │       ├── analyze-job/
 │       │   └── index.ts
-│       └── daily-ai-jobs-radar/
-│           ├── index.ts
-│           ├── adapters/JobSourceAdapter.ts
-│           └── filters/deterministicFilter.ts
+│       ├── analyze-skill/
+│       │   └── index.ts
+│       ├── daily-ai-jobs-radar/
+│       │   ├── index.ts
+│       │   ├── adapters/JobSourceAdapter.ts
+│       │   └── filters/deterministicFilter.ts
+│       └── supervisor-users/
+│           └── index.ts
 ├── tests/                     # Testes funcionais e fluxos E2E com Playwright
 │   └── e2e/
 │       ├── radar.spec.ts      # Validação E2E do Radar Diário de Vagas IA (filtros, descarte, Kanban, JobAnalyzer)
@@ -467,3 +473,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-11-26 | Agente IA | **SIR-179 (Fase 5 — Radar Diário IA):** Criação de `DailyAiJobsRadar.tsx` (`*Stl` + `theme.ts`), atualização dos 5 `searchUrl` de `JobPortalsView.tsx` para IA, suporte a `initialDraft`/`workModel` consume-once em `JobAnalyzer.tsx` e integração com `Home.tsx` (`rascunho` + sync Kanban). |
 | 2026-11-26 | Agente IA | **SIR-180 (Fase 6 — Radar Diário IA):** Criação de `tests/e2e/radar.spec.ts` (Playwright E2E com sessão e rotas Supabase mockadas), exposição da coluna `Rascunho` em `ApplicationsKanban.tsx`, documentação do Radar IA em `README.md` e sincronização final de `AGENTS.md` + `graphify`. |
 | 2026-12-02 | Agente IA | **SIR-268 (Fase 1 — RBAC, Supervisor & Cotas):** Criação de `supabase/migrations/004_rbac_supervisor_quotas.sql` (`is_supervisor()`, `handle_new_user()` sem PII, `ai_daily_usage`, `consume_ai_quota()`, `save_master_profile()`, `clear_must_change_password()`, remoção de `profiles_update_own` e RLS restritiva), paridade em `consolidated_schema.sql` e tipagem em `database.types.ts`. |
+| 2026-12-02 | Agente IA | **SIR-269 (Fase 2 — Edge Functions RBAC & Cotas):** Criação de `supabase/functions/_shared/auth.ts`, `supervisor-users/index.ts` (CRUD admin, ban/signOut na desativação, métricas) e `analyze-skill/index.ts`; endurecimento de `analyze-job/index.ts` (JWT, cota e `ai_generations`) e `daily-ai-jobs-radar/index.ts` (acesso `403` restrito ao supervisor). |
