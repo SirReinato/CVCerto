@@ -98,13 +98,20 @@ export const AtsTextFormatter = {
   /**
    * Faz o download de um arquivo .txt estruturado para upload em sistemas ATS
    */
-  downloadAtsTextFile(data: ResumeData, filename: string = "cv-renato-de-franca-lima-ats.txt"): void {
+  downloadAtsTextFile(data: ResumeData, filename?: string): void {
+    const slug = (data.personalInfo.fullName || "curriculo")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const resolvedFilename = filename || `cv-${slug || "curriculo"}-ats.txt`;
     const text = this.formatAsAtsText(data);
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = filename;
+    a.download = resolvedFilename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

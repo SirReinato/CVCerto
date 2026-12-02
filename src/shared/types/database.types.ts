@@ -328,6 +328,13 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['ai_daily_usage']['Insert']>;
       };
     };
+    Views: Record<string, never>;
+    Enums: {
+      app_role: AppRole;
+      work_model: WorkModel;
+      application_status: ApplicationStatus;
+      fact_type: FactType;
+    };
     Functions: {
       is_supervisor: {
         Args: { uid: string };
