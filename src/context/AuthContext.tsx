@@ -1,11 +1,27 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { User, Session } from "@supabase/supabase-js";
 import { supabase } from "../infrastructure/supabase/client";
+import { SupervisorRepository } from "../infrastructure/supabase/SupervisorRepository";
+import type { AiQuotaStatus, AppRole } from "../domain/entities/UserAccess";
+
+const DEFAULT_QUOTA: AiQuotaStatus = {
+  usedToday: 0,
+  dailyLimit: 10,
+  remaining: 10,
+  isUnlimited: false,
+};
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  accessLoading: boolean;
+  role: AppRole;
+  isSupervisor: boolean;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  aiQuota: AiQuotaStatus;
+  refreshAccessProfile: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -17,23 +33,100 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [accessLoading, setAccessLoading] = useState<boolean>(false);
+
+  const [role, setRole] = useState<AppRole>("user");
+  const [isActive, setIsActive] = useState<boolean>(false);
+  const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
+  const [aiQuota, setAiQuota] = useState<AiQuotaStatus>(DEFAULT_QUOTA);
+
+  const resetAccessState = useCallback(() => {
+    setRole("user");
+    setIsActive(false);
+    setMustChangePassword(false);
+    setAiQuota(DEFAULT_QUOTA);
+    setAccessLoading(false);
+  }, []);
+
+  const loadAccessProfile = useCallback(
+    async (userId: string) => {
+      setAccessLoading(true);
+      try {
+        const [profileRes, rolesRes, usedToday] = await Promise.all([
+          supabase
+            .from("profiles")
+            .select("is_active, must_change_password, daily_ai_quota")
+            .eq("id", userId)
+            .maybeSingle(),
+          supabase.from("user_roles").select("role").eq("user_id", userId),
+          SupervisorRepository.getMyDailyUsage(userId),
+        ]);
+
+        if (profileRes.error || rolesRes.error) {
+          console.error("[AuthContext] Falha ao carregar perfil de acesso (fail-closed):", {
+            profileError: profileRes.error,
+            rolesError: rolesRes.error,
+          });
+          setRole("user");
+          setIsActive(false);
+          setMustChangePassword(false);
+          setAiQuota(DEFAULT_QUOTA);
+          return;
+        }
+
+        const roles = (rolesRes.data ?? []).map((r) => r.role);
+        const resolvedRole: AppRole = roles.includes("admin") ? "admin" : "user";
+        const isSup = resolvedRole === "admin";
+        const active = Boolean(profileRes.data?.is_active);
+        const mustChange = Boolean(profileRes.data?.must_change_password);
+        const dailyLimit = profileRes.data?.daily_ai_quota ?? 10;
+
+        setRole(resolvedRole);
+        setIsActive(active);
+        setMustChangePassword(mustChange);
+        setAiQuota({
+          usedToday,
+          dailyLimit,
+          remaining: isSup ? 999999 : Math.max(dailyLimit - usedToday, 0),
+          isUnlimited: isSup,
+        });
+      } catch (err) {
+        console.error("[AuthContext] Exceção ao carregar acesso (fail-closed):", err);
+        setRole("user");
+        setIsActive(false);
+        setMustChangePassword(false);
+        setAiQuota(DEFAULT_QUOTA);
+      } finally {
+        setAccessLoading(false);
+      }
+    },
+    []
+  );
+
+  const refreshAccessProfile = useCallback(async () => {
+    if (!user) return;
+    await loadAccessProfile(user.id);
+  }, [user, loadAccessProfile]);
 
   useEffect(() => {
     let isMounted = true;
 
-    // Timeout defensivo de 4 segundos para evitar que falhas de rede travem a tela em loading
     const safetyTimeout = setTimeout(() => {
       if (isMounted) setLoading(false);
     }, 4000);
 
-    // 1. Obter sessão atual na inicialização
     supabase.auth
       .getSession()
-      .then(({ data: { session } }) => {
+      .then(async ({ data: { session: currentSession } }) => {
         if (!isMounted) return;
-        setSession(session);
-        setUser(session?.user ?? null);
-        setLoading(false);
+        setSession(currentSession);
+        setUser(currentSession?.user ?? null);
+        if (currentSession?.user?.id) {
+          await loadAccessProfile(currentSession.user.id);
+        } else {
+          resetAccessState();
+        }
+        if (isMounted) setLoading(false);
       })
       .catch((err) => {
         console.error("[AuthContext] Erro ao obter sessão:", err);
@@ -43,13 +136,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         clearTimeout(safetyTimeout);
       });
 
-    // 2. Ouvinte reativo para mudanças de estado (login, logout, refresh de token)
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
       if (!isMounted) return;
-      setSession(session);
-      setUser(session?.user ?? null);
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+      if (nextSession?.user?.id) {
+        void loadAccessProfile(nextSession.user.id);
+      } else {
+        resetAccessState();
+      }
       setLoading(false);
     });
 
@@ -58,7 +155,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       clearTimeout(safetyTimeout);
       subscription.unsubscribe();
     };
-  }, []);
+  }, [loadAccessProfile, resetAccessState]);
 
   const signIn = async (email: string, password: string) => {
     try {
@@ -86,15 +183,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     await supabase.auth.signOut();
+    resetAccessState();
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        session,
+        loading,
+        accessLoading,
+        role,
+        isSupervisor: role === "admin",
+        isActive,
+        mustChangePassword,
+        aiQuota,
+        refreshAccessProfile,
+        signIn,
+        signUp,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
 };
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (!context) {

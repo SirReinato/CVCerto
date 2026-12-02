@@ -69,6 +69,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['profiles']['Insert']>;
+        Relationships: [];
       };
       user_roles: {
         Row: {
@@ -80,6 +81,7 @@ export interface Database {
           role?: AppRole;
         };
         Update: Partial<Database['public']['Tables']['user_roles']['Insert']>;
+        Relationships: [];
       };
       master_facts: {
         Row: {
@@ -105,6 +107,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['master_facts']['Insert']>;
+        Relationships: [];
       };
       jobs: {
         Row: {
@@ -132,6 +135,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['jobs']['Insert']>;
+        Relationships: [];
       };
       job_applications: {
         Row: {
@@ -175,6 +179,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['job_applications']['Insert']>;
+        Relationships: [];
       };
       resume_versions: {
         Row: {
@@ -206,6 +211,7 @@ export interface Database {
           created_at?: string;
         };
         Update: Partial<Database['public']['Tables']['resume_versions']['Insert']>;
+        Relationships: [];
       };
       email_logs: {
         Row: {
@@ -235,6 +241,7 @@ export interface Database {
           sent_at?: string;
         };
         Update: Partial<Database['public']['Tables']['email_logs']['Insert']>;
+        Relationships: [];
       };
       daily_job_radar_runs: {
         Row: {
@@ -258,6 +265,7 @@ export interface Database {
           finished_at?: string | null;
         };
         Update: Partial<Database['public']['Tables']['daily_job_radar_runs']['Insert']>;
+        Relationships: [];
       };
       daily_job_radar_items: {
         Row: {
@@ -311,6 +319,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['daily_job_radar_items']['Insert']>;
+        Relationships: [];
       };
       ai_daily_usage: {
         Row: {
@@ -326,6 +335,7 @@ export interface Database {
           updated_at?: string;
         };
         Update: Partial<Database['public']['Tables']['ai_daily_usage']['Insert']>;
+        Relationships: [];
       };
     };
     Views: Record<string, never>;

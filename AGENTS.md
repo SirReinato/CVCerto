@@ -250,15 +250,15 @@ CVCerto/
     ├── components/            # Componentes utilitários globais (ex.: InstallAppButton.tsx)
     ├── context/               # Contextos React globais (AuthContext.tsx, ToastContext.tsx)
     ├── domain/                # Camada de Domínio (Clean Architecture)
-    │   ├── entities/          # Schemas Zod e tipos (Resume.ts, JobAnalysis.ts, DailyJobRadar.ts)
+    │   ├── entities/          # Schemas Zod e tipos (Resume.ts, JobAnalysis.ts, DailyJobRadar.ts, UserAccess.ts)
     │   ├── rules/             # Regras puras (FactAntiHallucinationValidator.ts, ResumeTailoringEngine.ts)
     │   └── services/          # Serviços de domínio (AtsTextFormatter.ts)
     ├── infrastructure/        # Camada de Infraestrutura (integrações externas)
     │   ├── ai/                # AiJobAnalysisService.ts, AiSkillAnalysisService.ts
     │   ├── mail/              # OutlookGraphMailService.ts
-    │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar)
+    │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar, Supervisor)
     ├── presentation/          # Camada de Apresentação
-    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DailyAiJobsRadar, etc.
+    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, etc.
     │   └── templates/         # ResumePDFTemplate.tsx (@react-pdf/renderer)
     ├── rotas/                 # Roteamento declarativo
     │   ├── AppRoutes.tsx      # BrowserRouter com /login, / (protegida) e fallback *
@@ -475,3 +475,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-02 | Agente IA | **SIR-268 (Fase 1 — RBAC, Supervisor & Cotas):** Criação de `supabase/migrations/004_rbac_supervisor_quotas.sql` (`is_supervisor()`, `handle_new_user()` sem PII, `ai_daily_usage`, `consume_ai_quota()`, `save_master_profile()`, `clear_must_change_password()`, remoção de `profiles_update_own` e RLS restritiva), paridade em `consolidated_schema.sql` e tipagem em `database.types.ts`. |
 | 2026-12-02 | Agente IA | **SIR-269 (Fase 2 — Edge Functions RBAC & Cotas):** Criação de `supabase/functions/_shared/auth.ts`, `supervisor-users/index.ts` (CRUD admin, ban/signOut na desativação, métricas) e `analyze-skill/index.ts`; endurecimento de `analyze-job/index.ts` (JWT, cota e `ai_generations`) e `daily-ai-jobs-radar/index.ts` (acesso `403` restrito ao supervisor). |
 | 2026-12-02 | Agente IA | **SIR-270 (Fase 3 — Onboarding Zerado & Sync Perfil Mestre -> Currículo):** Adição de `EMPTY_RESUME_DATA`, `ReadyResumeSchema` e `validateProfileReadiness()` em `Resume.ts`; remoção de `MASTER_PROFILE` e uso da RPC `save_master_profile` em `MasterProfileRepository.ts`; remoção de cabeçalho/rodapé/títulos/nomes hardcoded em `ResumeCanvas.tsx`, `ResumePDFTemplate.tsx` e `AtsTextFormatter.ts`. |
+| 2026-12-02 | Agente IA | **SIR-271 (Fase 4 — RBAC, Gates & Painel do Supervisor):** Criação de `UserAccess.ts`, `SupervisorRepository.ts`, `ForcePasswordChangeGate.tsx`, `PendingApprovalGate.tsx`, `ProfileReadinessBanner.tsx` e `SupervisorPanel.tsx` (`*Stl`); remoção de `VITE_GEMINI_API_KEY`/PII de `AiJobAnalysisService.ts` e `AiSkillAnalysisService.ts`; evolução de `AuthContext.tsx` (fail-closed) e `ProtectedRoute.tsx`. |
