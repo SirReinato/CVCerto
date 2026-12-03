@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { User, Session } from "@supabase/supabase-js";
 import { supabase } from "../infrastructure/supabase/client";
 import { SupervisorRepository } from "../infrastructure/supabase/SupervisorRepository";
@@ -39,8 +39,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isActive, setIsActive] = useState<boolean>(false);
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [aiQuota, setAiQuota] = useState<AiQuotaStatus>(DEFAULT_QUOTA);
+  const loadedUserIdRef = useRef<string | null>(null);
 
   const resetAccessState = useCallback(() => {
+    loadedUserIdRef.current = null;
     setRole("user");
     setIsActive(false);
     setMustChangePassword(false);
@@ -49,8 +51,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const loadAccessProfile = useCallback(
-    async (userId: string) => {
-      setAccessLoading(true);
+    async (userId: string, silent = false) => {
+      if (!silent) {
+        setAccessLoading(true);
+      }
       try {
         const [profileRes, rolesRes, usedToday] = await Promise.all([
           supabase
@@ -90,6 +94,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           remaining: isSup ? 999999 : Math.max(dailyLimit - usedToday, 0),
           isUnlimited: isSup,
         });
+        loadedUserIdRef.current = userId;
       } catch (err) {
         console.error("[AuthContext] Exceção ao carregar acesso (fail-closed):", err);
         setRole("user");
@@ -97,7 +102,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setMustChangePassword(false);
         setAiQuota(DEFAULT_QUOTA);
       } finally {
-        setAccessLoading(false);
+        if (!silent) {
+          setAccessLoading(false);
+        }
       }
     },
     []
@@ -105,7 +112,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const refreshAccessProfile = useCallback(async () => {
     if (!user) return;
-    await loadAccessProfile(user.id);
+    await loadAccessProfile(user.id, true);
   }, [user, loadAccessProfile]);
 
   useEffect(() => {
@@ -143,7 +150,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user?.id) {
-        void loadAccessProfile(nextSession.user.id);
+        const isSameUser = loadedUserIdRef.current === nextSession.user.id;
+        void loadAccessProfile(nextSession.user.id, isSameUser);
       } else {
         resetAccessState();
       }
