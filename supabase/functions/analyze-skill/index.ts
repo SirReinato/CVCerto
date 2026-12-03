@@ -113,9 +113,14 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
     }
     parts.push({ text: prompt });
 
-    const modelsToTry = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
+    const modelsToTry = [
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "gemini-flash-lite-latest",
+    ];
     let parsedResult: Record<string, unknown> | null = null;
     let usedModel = modelsToTry[0];
+    let lastError = "Nenhum modelo respondeu.";
 
     for (const model of modelsToTry) {
       try {
@@ -134,11 +139,18 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
           }
         );
 
-        if (!response.ok) continue;
+        if (!response.ok) {
+          const errText = await response.text().catch(() => "");
+          lastError = `${model} (${response.status}): ${errText.slice(0, 200)}`;
+          continue;
+        }
 
         const data = await response.json();
         let text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) continue;
+        if (!text) {
+          lastError = `${model}: resposta vazia do Gemini.`;
+          continue;
+        }
 
         text = text.trim();
         if (text.startsWith("```json")) {
@@ -150,13 +162,16 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
         parsedResult = JSON.parse(text);
         usedModel = model;
         break;
-      } catch {
-        // Tenta o próximo modelo
+      } catch (err) {
+        lastError = `${model}: ${(err as Error).message}`;
       }
     }
 
     if (!parsedResult) {
-      return jsonResponse({ error: "Falha na análise de habilidade via Gemini API." }, 500);
+      return jsonResponse(
+        { error: `Falha na análise de habilidade via Gemini API: ${lastError}` },
+        500
+      );
     }
 
     await auth.adminClient.from("ai_generations").insert({

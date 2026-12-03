@@ -191,8 +191,14 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
 `;
 
     // Chamada à API do Gemini
-    const modelsToTry = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
+    const modelsToTry = [
+      "gemini-2.5-flash",
+      "gemini-2.0-flash",
+      "gemini-flash-lite-latest",
+    ];
     let analysisResult = null;
+    let usedModel = modelsToTry[0];
+    let lastError = "Nenhum modelo respondeu.";
 
     for (const model of modelsToTry) {
       try {
@@ -212,12 +218,17 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
         );
 
         if (!response.ok) {
+          const errText = await response.text().catch(() => "");
+          lastError = `${model} (${response.status}): ${errText.slice(0, 200)}`;
           continue;
         }
 
         const geminiData = await response.json();
         let text = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) continue;
+        if (!text) {
+          lastError = `${model}: resposta vazia do Gemini.`;
+          continue;
+        }
 
         text = text.trim();
         if (text.startsWith("```json")) {
@@ -227,20 +238,21 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
         }
 
         analysisResult = JSON.parse(text);
+        usedModel = model;
         break;
-      } catch {
-        // Tenta o próximo modelo
+      } catch (err) {
+        lastError = `${model}: ${(err as Error).message}`;
       }
     }
 
     if (!analysisResult) {
-      return jsonResponse({ error: "Falha na geração via Gemini API." }, 500);
+      return jsonResponse({ error: `Falha na geração via Gemini API: ${lastError}` }, 500);
     }
 
     await auth.adminClient.from("ai_generations").insert({
       user_id: auth.user.id,
       kind: "analyze_job",
-      model: modelsToTry[0],
+      model: usedModel,
       prompt_version: "v1",
       request: { jobTitle: jobTitle ?? null, companyName: companyName ?? null },
       response: analysisResult,
