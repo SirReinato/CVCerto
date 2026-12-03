@@ -200,7 +200,8 @@ CVCerto/
 ├── 00-anything/               # Diretório OBRIGATÓRIO para drafts, specs, relatórios EGM e notas
 │   ├── 01 - setup agents e base 2026-11-26/ # Subpasta de isolamento da adequação inicial
 │   ├── 02 - pesquisa-diaria-vagas-ia 2026-11-26/ # Specs, revisões EGM e issues do Radar Diário IA
-│   └── 03 - rbac-supervisor-e-banco 2026-12-02/ # Specs, revisões EGM e relatórios do RBAC & Supervisor
+│   ├── 03 - rbac-supervisor-e-banco 2026-12-02/ # Specs, revisões EGM e relatórios do RBAC & Supervisor
+│   └── 04 - diagnostico-desempenho 2026-12-03/ # Diagnóstico dos cliques e IA, benchmark local e propostas
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -383,9 +384,9 @@ Como este projeto pode ser executado em diferentes computadores, sistemas operac
 | Parâmetro | Detecção da Máquina Atual (Atualizado Dinamicamente) |
 | :--- | :--- |
 | **Sistema Operacional Detectado** | Windows 10/11 (PowerShell) |
-| **Variável `PLAYWRIGHT_BROWSERS_PATH`** | `C:\Users\renato.lima\AppData\Local\ms-playwright` |
-| **Componentes Validados no Ambiente** | `chromium-1248`, `chromium-1254`, `chromium-1255` (v159.0.8154.6), `chromium_headless_shell-1255`, `ffmpeg-1013`, `winldd-1007` |
-| **Reutilização Global Ativa** | Sim (não requer downloads adicionais no `node_modules`) |
+| **Variável `PLAYWRIGHT_BROWSERS_PATH`** | `Não definida nesta máquina. Cache padrão em %LOCALAPPDATA%\ms-playwright` |
+| **Componentes Validados no Ambiente** | `chromium-1217`, `chromium-1254`, `chromium_headless_shell-1217`, `chromium_headless_shell-1254`, `ffmpeg-1013`, `winldd-1007` |
+| **Reutilização Global Ativa** | Chromium headless 1254 reutilizado no benchmark via CHROMIUM_EXECUTABLE. Playwright 1.65.1 procura 1255 por padrão. |
 
 ### 2. Configuração (`playwright.config.ts`)
 O projeto utiliza `playwright.config.ts` apontando para `./tests/e2e`, `baseURL: 'http://localhost:5179'`, `headless: true` e `webServer` com `npm run dev -- --port 5179`.
@@ -466,6 +467,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-03 | Codex | Registrado diagnóstico de desempenho em 00-anything/04 com medições do Kanban, análise do caminho de IA e propostas priorizadas. Atualizada a detecção local de Chromium. |
 | 2026-11-26 | Agente IA | Adaptação integral do `AGENTS.md` para o projeto **CVCerto** preservando 100% das regras obrigatórias do modelo base (governança, Git flow, Linear/copiável, `00-anything/`, zero-CSS em `src/`, sufixo `Stl`, `graphify`, Playwright inteligente e SAST/segurança) e adequação da base (`CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `playwright.config.ts`, `tests/e2e/rotas.spec.ts`, `ThemeProvider` em `App.tsx`, tokens padrão em `theme.ts` e `.gitignore`). |
 | 2026-11-26 | Agente IA | **SIR-175 (Fase 1 — Radar Diário IA):** Criação da migration `supabase/migrations/003_daily_job_radar.sql` (`set_updated_at()`, `daily_job_radar_runs`, `daily_job_radar_items` e políticas RLS), espelhamento em `supabase/consolidated_schema.sql` (17 tabelas) e documentação de `ADZUNA_APP_ID`/`ADZUNA_APP_KEY` em `.env.example`. |
 | 2026-11-26 | Agente IA | **SIR-176 (Fase 2 — Radar Diário IA):** Criação de `JobSourceAdapter.ts` (`AdzunaBrAdapter` com `what_or`, `sort_by=date`, `max_days_old=7`, `results_per_page=50`, timeout `8000ms`) e `deterministicFilter.ts` (PT-BR, precedência `remoto > hibrido > presencial`, Brasília-DF, validação `http:`/`https:`, `fingerprint` SHA-256 e `deriveFitCategory`). |
