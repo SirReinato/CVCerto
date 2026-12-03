@@ -29,9 +29,10 @@ export const AiSkillAnalysisService = {
   /**
    * Analisa um PDF de certificado ou texto livre de habilidade exclusivamente via Edge Function autenticada.
    */
-  async analyzeSkill(params: AnalyzeSkillParams): Promise<StructuredSkillResult> {
+  async analyzeSkill(params: AnalyzeSkillParams, requestId?: string): Promise<StructuredSkillResult> {
     const { data, error } = await supabase.functions.invoke("analyze-skill", {
       body: params,
+      headers: requestId ? { "x-request-id": requestId } : undefined,
     });
 
     if (error) {

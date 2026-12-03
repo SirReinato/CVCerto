@@ -1,3 +1,4 @@
+import { aiTimings } from "../_shared/aiTimings.ts";
 // Supabase Edge Function: analyze-job
 // Runtime: Deno
 // Objetivo: Analisar o texto da vaga utilizando Google Gemini
@@ -18,12 +19,19 @@ declare const Deno: {
 };
 
 serve(async (req) => {
+  const timing = aiTimings(req, "analyze-job");
+  const response = await handleRequest(req, timing);
+  if (req.method !== "OPTIONS") timing.finish(response.status);
+  return response;
+});
+
+async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>) {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    const auth = await authenticateActiveUser(req);
+    const auth = await timing.measure("auth", () => authenticateActiveUser(req));
     if (!auth.ok) return auth.response;
 
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
@@ -40,7 +48,7 @@ serve(async (req) => {
       );
     }
 
-    const quotaResult = await consumeDailyAiQuota(auth.adminClient, auth.user.id);
+    const quotaResult = await timing.measure("quota", () => consumeDailyAiQuota(auth.adminClient, auth.user.id));
     if (!quotaResult.ok) return quotaResult.response;
 
     const prompt = `
@@ -202,7 +210,7 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
 
     for (const model of modelsToTry) {
       try {
-        const response = await fetch(
+        const response = await timing.measure("gemini", () => fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
           {
             method: "POST",
@@ -215,7 +223,7 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
               },
             }),
           }
-        );
+        ));
 
         if (!response.ok) {
           const errText = await response.text().catch(() => "");
@@ -249,17 +257,17 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
       return jsonResponse({ error: `Falha na geração via Gemini API: ${lastError}` }, 500);
     }
 
-    await auth.adminClient.from("ai_generations").insert({
+    await timing.measure("persist", () => auth.adminClient.from("ai_generations").insert({
       user_id: auth.user.id,
       kind: "analyze_job",
       model: usedModel,
       prompt_version: "v1",
       request: { jobTitle: jobTitle ?? null, companyName: companyName ?? null },
       response: analysisResult,
-    });
+    }));
 
     return jsonResponse(analysisResult, 200);
   } catch (error) {
     return jsonResponse({ error: (error as Error).message }, 500);
   }
-});
+}

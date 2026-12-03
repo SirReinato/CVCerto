@@ -1,3 +1,4 @@
+import { measureAiInteraction } from "../../infrastructure/ai/measureAiInteraction";
 import React, { useState, useRef } from "react";
 import styled from "styled-components";
 import {
@@ -458,7 +459,9 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
       return;
     }
 
+    const interaction = measureAiInteraction("analyze-skill");
     setIsAnalyzing(true);
+    interaction.afterPaint("feedback");
     try {
       const result = await AiSkillAnalysisService.analyzeSkill({
         textDescription: textDescription.trim() || undefined,
@@ -466,7 +469,8 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
         fileMimeType: selectedFile?.type || "application/pdf",
         fileName: selectedFile?.name,
         currentMasterProfile: masterProfile,
-      });
+      }, interaction.id);
+      interaction.afterPaint("result");
 
       setAnalyzedResult(result);
       setEditableTitle(result.title);
@@ -475,6 +479,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
       setEditableWorkload(result.workload || "");
       showSuccess("Habilidade analisada e estruturada com sucesso pela IA!", "Fatos Extraídos");
     } catch (err) {
+      interaction.record("error");
       showError(
         (err as Error).message || "Não foi possível analisar os dados da habilidade.",
         "Erro na Análise"

@@ -1,3 +1,4 @@
+import { measureAiInteraction } from "../../infrastructure/ai/measureAiInteraction";
 import React, { useEffect, useState } from "react";
 import styled, { keyframes } from "styled-components";
 import { Sparkles, AlertTriangle, Target, Briefcase, FileSearch, ArrowRightCircle, ShieldCheck, Hourglass } from "lucide-react";
@@ -271,18 +272,22 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
     e.preventDefault();
     if (!jobDescription.trim() || !readiness.isReady || isQuotaExhausted) return;
 
+    const interaction = measureAiInteraction("analyze-job");
     setIsAnalyzing(true);
+    interaction.afterPaint("feedback");
     try {
       const result = await AiJobAnalysisService.analyzeJob({
         jobTitle,
         companyName,
         jobDescription,
         masterProfile,
-      });
+      }, interaction.id);
+      interaction.afterPaint("result");
 
       setAnalysisResult(result);
       if (onAnalysisComplete) onAnalysisComplete(result);
     } catch (err) {
+      interaction.record("error");
       showError(
         (err as Error).message || "Erro ao realizar análise da vaga. Tente novamente.",
         "Erro na Análise"
