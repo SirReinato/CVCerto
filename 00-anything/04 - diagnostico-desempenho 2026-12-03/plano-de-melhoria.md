@@ -32,4 +32,4 @@ Prioridade normal. Estimativa sugerida de 3 pontos.
 
 Em src/presentation/components/DailyAiJobsRadar.tsx reutilizar execução concluída do dia ao remontar. Em supabase/functions/daily-ai-jobs-radar/index.ts medir Adzuna, deduplicação, Gemini e persistência. Aceite: reabrir Portais no mesmo dia após sucesso não invoca a função e mostra itens atuais, retry de falha e trava concorrente continuam válidos.
 
-Em cada implementação, partir da linha de base registrada no diagnóstico, seguir AGENTS.md, atualizar graphify e verificar os fluxos afetados com Playwright. O escopo desta entrega é a investigação e o planejamento.
+Em cada implementação, partir da linha de base registrada no diagnóstico, seguir AGENTS.md, atualizar graphify e verificar os fluxos afetados com Playwright. A execução e as evidências ficam na pasta 05. A meta de p95 depende de uma comparação com tráfego equivalente por versão.

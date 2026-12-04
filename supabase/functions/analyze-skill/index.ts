@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { SkillAnalysisSchema } from "../_shared/skillAnalysis.ts";
 import { generateWithGemini } from "../_shared/gemini.ts";
 import { aiTimings } from "../_shared/aiTimings.ts";
@@ -20,7 +21,7 @@ declare const Deno: {
 };
 
 serve(async (req) => {
-  const timing = aiTimings(req, "analyze-skill");
+  const timing = aiTimings(req, "analyze-skill", "v2");
   const response = await handleRequest(req, timing);
   if (req.method !== "OPTIONS") timing.finish(response.status);
   return response;
@@ -43,10 +44,28 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
       );
     }
 
-    const { textDescription, fileBase64, fileMimeType, fileName, currentMasterProfile } =
-      await req.json();
+    const input = z.object({
+      textDescription: z.string().trim().optional(),
+      fileBase64: z.string().optional(),
+      fileMimeType: z.string().optional(),
+      fileName: z.string().optional(),
+      requestId: z.string().optional(),
+      currentMasterProfile: z.object({
+        personalInfo: z.object({
+          fullName: z.string().optional(),
+          targetRoleOrTags: z.string().optional(),
+        }).optional(),
+        certifications: z.array(z.object({ name: z.string() })).optional(),
+        education: z.array(z.object({ degree: z.string(), institution: z.string() })).optional(),
+        skills: z.array(z.object({ categoryName: z.string() })).optional(),
+      }).optional(),
+    }).safeParse(await req.json().catch(() => null));
+    if (!input.success) return jsonResponse({ error: "Dados da análise inválidos." }, 400);
 
-    if (!textDescription && !fileBase64) {
+    const { textDescription, fileBase64, fileMimeType, fileName, currentMasterProfile, requestId } = input.data;
+    timing.correlate(requestId);
+    if (fileBase64) timing.setFlow("analyze-skill-file");
+    if (!textDescription && !(fileBase64 && fileMimeType)) {
       return jsonResponse(
         { error: "Informe uma descrição ou anexe um arquivo de certificado." },
         400

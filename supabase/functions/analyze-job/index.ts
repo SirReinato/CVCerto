@@ -22,7 +22,7 @@ declare const Deno: {
 };
 
 serve(async (req) => {
-  const timing = aiTimings(req, "analyze-job");
+  const timing = aiTimings(req, "analyze-job", "v2");
   const response = await handleRequest(req, timing);
   if (req.method !== "OPTIONS") timing.finish(response.status);
   return response;
@@ -43,10 +43,14 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
       companyName: z.string().optional(),
       jobDescription: z.string().trim().min(1),
       masterProfile: z.record(z.string(), z.unknown()),
+      requestId: z.string().optional(),
       mode: z.enum(["analysis", "dossier"]).default("analysis"),
     }).safeParse(await req.json().catch(() => null));
-    const { jobTitle, companyName, jobDescription, masterProfile, mode } = input.success
+    const { jobTitle, companyName, jobDescription, masterProfile, mode, requestId } = input.success
       ? input.data : { jobDescription: "" };
+
+    timing.correlate(requestId);
+    if (mode === "dossier") timing.setFlow("analyze-dossier");
 
     if (!jobDescription) {
       return jsonResponse({ error: "Descrição da vaga é obrigatória." }, 400);

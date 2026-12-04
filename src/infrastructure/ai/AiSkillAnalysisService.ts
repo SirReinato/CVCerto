@@ -20,6 +20,7 @@ export const AiSkillAnalysisService = {
     const { data, error, response } = await supabase.functions.invoke("analyze-skill", {
       body: {
         ...params,
+        requestId,
         currentMasterProfile: {
           personalInfo: {
             fullName: params.currentMasterProfile.personalInfo.fullName,
@@ -30,7 +31,6 @@ export const AiSkillAnalysisService = {
           skills: params.currentMasterProfile.skills.map(({ categoryName }) => ({ categoryName })),
         },
       },
-      headers: requestId ? { "x-request-id": requestId } : undefined,
     });
 
     if (error) {

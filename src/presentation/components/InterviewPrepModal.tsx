@@ -24,7 +24,7 @@ import {
   HelpCircle,
 } from "lucide-react";
 import type { ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
-import { FullInterviewDossierSchema, type FullInterviewDossier } from "../../domain/entities/JobAnalysis";
+import { JobAnalysisSchema, FullInterviewDossierSchema, type FullInterviewDossier } from "../../domain/entities/JobAnalysis";
 import { AiJobAnalysisService, type MockInterviewFeedback } from "../../infrastructure/ai/AiJobAnalysisService";
 
 interface InterviewPrepModalProps {
@@ -507,6 +507,8 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
   if (dossier) return <InterviewDossierContent {...props} dossier={dossier} />;
 
   const description = application.jobs?.raw_description?.trim();
+  const legacyPrep = JobAnalysisSchema.shape.interviewPrep.safeParse(rawAnalysis?.interviewPrep);
+  const prep = legacyPrep.success ? legacyPrep.data : undefined;
   async function generate() {
     if (!description || busy) return;
     setBusy(true);
@@ -534,10 +536,22 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
           <button type="button" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
         </ModalHeader>
         <div style={{ padding: 20 }}>
-          {rawAnalysis?.interviewPrep?.motivationResponse && <p>{rawAnalysis.interviewPrep.motivationResponse}</p>}
-          {rawAnalysis?.interviewPrep?.commonQuestions?.map((item: { question: string; suggestedAnswer: string }, index: number) =>
-            <p key={index}><strong>{item.question}</strong> {item.suggestedAnswer}</p>
+          {prep && (
+            <section aria-label="Preparação já salva">
+              <p>{prep.motivationResponse}</p>
+              <p>CLT {prep.salaryExpectationGuide.suggestedCLT}</p>
+              {prep.salaryExpectationGuide.suggestedPJ && <p>PJ {prep.salaryExpectationGuide.suggestedPJ}</p>}
+              <p>{prep.salaryExpectationGuide.justification}</p>
+              {prep.commonQuestions.map((item, index) => (
+                <div key={index}>
+                  <p><strong>{item.question}</strong> {item.suggestedAnswer}</p>
+                  <p>{item.keyPointsToHighlight.join(", ")}</p>
+                </div>
+              ))}
+              <ul>{prep.preparationTips.map((tip, index) => <li key={index}>{tip}</li>)}</ul>
+            </section>
           )}
+          {description && <p>Uma nova geração usa uma unidade da cota de IA para usuários comuns.</p>}
           {description ? (
             <button type="button" disabled={busy} onClick={() => void generate()}>
               {busy ? "Gerando dossiê…" : "Gerar dossiê de entrevista"}

@@ -263,7 +263,7 @@ export const Home: React.FC = () => {
 
         if (createdId) {
           setApplications((prev) =>
-            prev.map((a) =>
+            prev.filter(a => a.id !== createdId).map(a =>
               a.id === newAppItem.id
                 ? { ...a, id: createdId, job_id: created.job_id, tailored_resume: tailoredResult.tailoredResume }
                 : a

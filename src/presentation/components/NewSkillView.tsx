@@ -459,7 +459,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
       return;
     }
 
-    const interaction = measureAiInteraction("analyze-skill");
+    const interaction = measureAiInteraction(fileBase64 ? "analyze-skill-file" : "analyze-skill");
     setIsAnalyzing(true);
     interaction.afterPaint("feedback");
     let quotaUpdated = false;

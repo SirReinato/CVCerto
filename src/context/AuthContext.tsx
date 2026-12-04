@@ -22,7 +22,7 @@ interface AuthContextType {
   mustChangePassword: boolean;
   aiQuota: AiQuotaStatus;
   applyQuotaResponse: (response?: Response) => boolean;
-  refreshAccessProfile: () => Promise<void>;
+  refreshAccessProfile: (fresh?: boolean) => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -130,18 +130,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     []
   );
 
-  const refreshAccessProfile = useCallback(async () => {
+  const refreshAccessProfile = useCallback(async (fresh = false) => {
     if (!user) return;
+    if (fresh) await inFlight.current?.promise;
     await loadAccessProfile(user.id, true);
   }, [user, loadAccessProfile]);
 
   const applyQuotaResponse = useCallback((response?: Response): boolean => {
     if (!user || currentUserId.current !== user.id) return false;
     const value = response?.headers.get("x-ai-quota");
-    if (!value || !/^\d+,\d+,\d+$/.test(value)) return false;
-    const [usedToday, dailyLimit, remaining] = value.split(",").map(Number);
-    quotaRevision.current++;
+    if (!value || !/^\d{4}-\d{2}-\d{2},\d+,\d+,\d+$/.test(value)) return false;
+    const [date, ...totals] = value.split(",");
     const today = new Intl.DateTimeFormat("sv-SE", {timeZone: "America/Sao_Paulo"}).format(new Date());
+    if (date !== today) return false;
+    const [usedToday, dailyLimit, remaining] = totals.map(Number);
+    quotaRevision.current++;
     const sameDay = quotaDay.current === today;
     quotaDay.current = today;
     setAiQuota(previous => sameDay && usedToday < previous.usedToday ? previous : {

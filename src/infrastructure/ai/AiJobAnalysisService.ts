@@ -26,8 +26,7 @@ export const AiJobAnalysisService = {
    */
   async analyzeJob(params: AnalyzeJobParams, requestId?: string, onResponse?: (response?: Response) => void): Promise<JobAnalysis> {
     const { data, error, response } = await supabase.functions.invoke("analyze-job", {
-      body: params,
-      headers: requestId ? { "x-request-id": requestId } : undefined,
+      body: { ...params, requestId },
     });
 
     if (error) {
