@@ -24,8 +24,8 @@ export const AiJobAnalysisService = {
   /**
    * Envia o texto da vaga para análise estruturada exclusivamente via Edge Function autenticada.
    */
-  async analyzeJob(params: AnalyzeJobParams, requestId?: string): Promise<JobAnalysis> {
-    const { data, error } = await supabase.functions.invoke("analyze-job", {
+  async analyzeJob(params: AnalyzeJobParams, requestId?: string, onResponse?: (response?: Response) => void): Promise<JobAnalysis> {
+    const { data, error, response } = await supabase.functions.invoke("analyze-job", {
       body: params,
       headers: requestId ? { "x-request-id": requestId } : undefined,
     });
@@ -37,7 +37,9 @@ export const AiJobAnalysisService = {
       );
     }
 
-    return JobAnalysisSchema.parse(data);
+    const result = JobAnalysisSchema.parse(data);
+    onResponse?.(response);
+    return result;
   },
 
   async getDossier(params: AnalyzeJobParams, applicationKey: string): Promise<FullInterviewDossier> {

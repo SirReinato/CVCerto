@@ -56,7 +56,7 @@ export const ProtectedRoute: React.FC = () => {
     return <ForcePasswordChangeGate />;
   }
 
-  return <Outlet />;
+  return <Outlet key={user.id} />;
 };
 
 export default ProtectedRoute;

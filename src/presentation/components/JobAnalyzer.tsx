@@ -251,7 +251,7 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
   onGenerateResume,
 }) => {
   const { showError } = useToast();
-  const { isSupervisor, aiQuota, refreshAccessProfile } = useAuth();
+  const { isSupervisor, aiQuota, refreshAccessProfile, applyQuotaResponse } = useAuth();
   const readiness = validateProfileReadiness(masterProfile);
   const isQuotaExhausted = !isSupervisor && aiQuota.remaining <= 0;
   const [jobTitle, setJobTitle] = useState(() => initialDraft?.jobTitle ?? "");
@@ -275,13 +275,14 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
     const interaction = measureAiInteraction("analyze-job");
     setIsAnalyzing(true);
     interaction.afterPaint("feedback");
+    let quotaUpdated = false;
     try {
       const result = await AiJobAnalysisService.analyzeJob({
         jobTitle,
         companyName,
         jobDescription,
         masterProfile,
-      }, interaction.id);
+      }, interaction.id, response => { quotaUpdated = applyQuotaResponse(response); });
       interaction.afterPaint("result");
 
       setAnalysisResult(result);
@@ -294,7 +295,7 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
       );
     } finally {
       setIsAnalyzing(false);
-      await refreshAccessProfile();
+      if (!quotaUpdated) await refreshAccessProfile();
     }
   };
 

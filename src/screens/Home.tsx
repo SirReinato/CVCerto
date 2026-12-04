@@ -86,6 +86,7 @@ export const Home: React.FC = () => {
   useEffect(() => {
     if (!user?.id) return;
     let active = true;
+    const controller = new AbortController();
 
     MasterProfileRepository.getOrCreateProfile(user.id, user.email || "")
       .then((profile) => {
@@ -109,12 +110,19 @@ export const Home: React.FC = () => {
         showError("Não foi possível carregar seu Perfil Mestre do servidor.", "Erro de Leitura");
       });
 
-    JobApplicationsRepository.listApplications(user.id).then((apps) => {
-      if (active) setApplications(apps);
+    JobApplicationsRepository.listApplications(user.id, controller.signal).then((apps) => {
+      if (!active) return;
+      setApplications(current => {
+        const currentIds = new Set(current.map(app => app.id));
+        return [...current, ...apps.filter(app => !currentIds.has(app.id))];
+      });
+    }).catch(() => {
+      if (active) showError("Não foi possível carregar o histórico de candidaturas.", "Erro de leitura");
     });
 
     return () => {
       active = false;
+      controller.abort();
     };
   }, [user?.id, user?.email, showError, showInfo]);
 
@@ -257,7 +265,7 @@ export const Home: React.FC = () => {
           setApplications((prev) =>
             prev.map((a) =>
               a.id === newAppItem.id
-                ? { ...a, id: createdId, tailored_resume: tailoredResult.tailoredResume }
+                ? { ...a, id: createdId, job_id: created.job_id, tailored_resume: tailoredResult.tailoredResume }
                 : a
             )
           );
@@ -299,9 +307,13 @@ export const Home: React.FC = () => {
     showInfo("Visualização do Currículo Base Oficial restaurada.", "Currículo Base");
   };
 
-  const handleOpenEmailWithApp = (app: ApplicationItem) => {
-    setSelectedAppForEmail(app);
-    setCurrentTab("email");
+  const handleOpenEmailWithApp = async (app: ApplicationItem) => {
+    try {
+      setSelectedAppForEmail(await JobApplicationsRepository.getApplicationDetails(app));
+      setCurrentTab("email");
+    } catch {
+      showError("Não foi possível carregar os dados da candidatura.");
+    }
   };
 
   const handleSaveRadarToKanban = async (item: DailyRadarItem): Promise<string> => {
@@ -318,8 +330,15 @@ export const Home: React.FC = () => {
       status: "rascunho",
       notes: item.adaptability_notes || undefined,
     });
-    const refreshed = await JobApplicationsRepository.listApplications(user.id);
-    setApplications(refreshed);
+    setApplications(current => [{
+      ...created,
+      jobs: {
+        title: item.title,
+        source_url: item.source_url,
+        raw_description: item.summary_snippet,
+        companies: {name: item.company_name},
+      },
+    }, ...current.filter(app => app.id !== created.id)]);
     showSuccess(`"${item.title}" salva no Kanban como rascunho.`, "Vaga Salva no Kanban");
     return (created as { id: string }).id;
   };

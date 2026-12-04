@@ -235,7 +235,7 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
       response: analysisResult,
     }));
 
-    return jsonResponse(analysisResult, 200);
+    return jsonResponse(analysisResult, 200, quotaResult.quota);
   } catch (error) {
     return jsonResponse({ error: (error as Error).message }, 500);
   }

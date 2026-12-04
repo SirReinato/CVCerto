@@ -8,13 +8,18 @@ declare const Deno: {
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Access-Control-Expose-Headers": "x-ai-quota",
   "Access-Control-Allow-Headers": "authorization, x-client-info, x-request-id, apikey, content-type",
 };
 
-export function jsonResponse(body: unknown, status = 200): Response {
+export function jsonResponse(body: unknown, status = 200, quota?: QuotaStatus): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+      ...(quota && { "x-ai-quota": [quota.used_count, quota.daily_limit, quota.remaining].join(",") }),
+    },
   });
 }
 

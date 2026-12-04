@@ -138,7 +138,7 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
       response: parsedResult,
     }));
 
-    return jsonResponse(parsedResult, 200);
+    return jsonResponse(parsedResult, 200, quotaResult.quota);
   } catch (error) {
     return jsonResponse({ error: (error as Error).message }, 500);
   }

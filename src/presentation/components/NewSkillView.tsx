@@ -410,7 +410,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
   onGoToPreview,
 }) => {
   const { showSuccess, showError, showWarning } = useToast();
-  const { isSupervisor, aiQuota, refreshAccessProfile } = useAuth();
+  const { isSupervisor, aiQuota, refreshAccessProfile, applyQuotaResponse } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [textDescription, setTextDescription] = useState("");
@@ -462,6 +462,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
     const interaction = measureAiInteraction("analyze-skill");
     setIsAnalyzing(true);
     interaction.afterPaint("feedback");
+    let quotaUpdated = false;
     try {
       const result = await AiSkillAnalysisService.analyzeSkill({
         textDescription: textDescription.trim() || undefined,
@@ -469,7 +470,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
         fileMimeType: selectedFile?.type || "application/pdf",
         fileName: selectedFile?.name,
         currentMasterProfile: masterProfile,
-      }, interaction.id);
+      }, interaction.id, response => { quotaUpdated = applyQuotaResponse(response); });
       interaction.afterPaint("result");
 
       setAnalyzedResult(result);
@@ -486,7 +487,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
       );
     } finally {
       setIsAnalyzing(false);
-      await refreshAccessProfile();
+      if (!quotaUpdated) await refreshAccessProfile();
     }
   };
 

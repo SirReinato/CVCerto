@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useResumePdfDownload } from "./useResumePdfDownload";
 import type { ApplicationStatus } from "../../shared/types/database.types";
-import type { ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
+import { JobApplicationsRepository, type ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
 import type { ResumeData } from "../../domain/entities/Resume";
 import { InterviewPrepModal } from "./InterviewPrepModal";
 import { useToast } from "../../context/ToastContext";
@@ -274,9 +274,20 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
   onDeleteApplication,
   onUpdateNotes,
 }) => {
-  const { showSuccess } = useToast();
+  const { showSuccess, showError } = useToast();
   const pdfExport = useResumePdfDownload();
   const [selectedAppModal, setSelectedAppModal] = useState<ApplicationItem | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  async function openDetails(app: ApplicationItem) {
+    setLoadingDetails(true);
+    try {
+      setSelectedAppModal(await JobApplicationsRepository.getApplicationDetails(app));
+    } catch {
+      showError("Não foi possível abrir os detalhes da candidatura.");
+    } finally {
+      setLoadingDetails(false);
+    }
+  }
   const [draggedAppId, setDraggedAppId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ApplicationStatus | null>(null);
 
@@ -447,7 +458,8 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                   <div style={{ display: "flex", gap: 6, marginTop: 2 }}>
                     <button
                       type="button"
-                      onClick={() => setSelectedAppModal(app)}
+                      disabled={loadingDetails}
+                      onClick={() => void openDetails(app)}
                       style={{
                         flex: 1,
                         display: "inline-flex",
@@ -500,16 +512,22 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                       app.jobs?.raw_description?.match(/https?:\/\/[^\s]+/)?.[0] ||
                       null;
 
-                    const handleOpenPortal = (e: React.MouseEvent) => {
+                    const handleOpenPortal = async (e: React.MouseEvent) => {
                       e.stopPropagation();
                       const title = `${app.jobs?.title || "Vaga"} (${app.jobs?.companies?.name || "Empresa"})`;
-                      if (jobUrl) {
-                        openSideBrowser(jobUrl, title);
-                        showSuccess(`Abrindo vaga no navegador lateral!`, "Portal de Vagas");
-                      } else {
+                      try {
+                        const url = jobUrl || (await JobApplicationsRepository.getApplicationDetails(app))
+                          .jobs?.raw_description?.match(/https?:\/\/[^\s]+/)?.[0];
+                        if (url) {
+                          openSideBrowser(url, title);
+                          showSuccess("Abrindo vaga no navegador lateral!", "Portal de Vagas");
+                          return;
+                        }
                         const query = encodeURIComponent(`${app.jobs?.title || "Vaga"} ${app.jobs?.companies?.name || ""}`);
                         openSideBrowser(`https://www.google.com/search?q=${query}`, title);
                         showSuccess("Localizando vaga no navegador lateral...", "Portal de Vagas");
+                      } catch {
+                        showError("Não foi possível localizar o link da vaga.");
                       }
                     };
 
@@ -547,7 +565,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                           type="button"
                           disabled={pdfExport.isGenerating}
                           onClick={() => void pdfExport.download(
-                            () => app.tailored_resume || masterProfile,
+                            async () => (await JobApplicationsRepository.getApplicationResume(app)) ?? masterProfile,
                             resume => {
                               const slug = resume.personalInfo.fullName.normalize("NFD")
                                 .toLowerCase().replace(/[\u0300-\u036f]/g, "")
