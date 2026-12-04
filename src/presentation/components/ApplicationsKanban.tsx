@@ -13,11 +13,10 @@ import {
   X,
   Save,
 } from "lucide-react";
-import { PDFDownloadLink } from "@react-pdf/renderer";
+import { useResumePdfDownload } from "./useResumePdfDownload";
 import type { ApplicationStatus } from "../../shared/types/database.types";
 import type { ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
 import type { ResumeData } from "../../domain/entities/Resume";
-import { ResumePDFTemplate } from "../templates/ResumePDFTemplate";
 import { InterviewPrepModal } from "./InterviewPrepModal";
 import { useToast } from "../../context/ToastContext";
 import { openSideBrowser } from "../../shared/utils/popupLauncher";
@@ -276,6 +275,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
   onUpdateNotes,
 }) => {
   const { showSuccess } = useToast();
+  const pdfExport = useResumePdfDownload();
   const [selectedAppModal, setSelectedAppModal] = useState<ApplicationItem | null>(null);
   const [draggedAppId, setDraggedAppId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ApplicationStatus | null>(null);
@@ -543,30 +543,20 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                   })()}
 
                   <div style={{ display: "flex", gap: 6, marginTop: 4 }}>
-                    <PDFDownloadLink
-                      key={`${app.id}-${JSON.stringify(app.tailored_resume || masterProfile)}`}
-                      document={
-                        <ResumePDFTemplate
-                          data={app.tailored_resume || masterProfile}
-                        />
-                      }
-                      fileName={`cv-${(
-                        (app.tailored_resume || masterProfile).personalInfo.fullName ||
-                        "curriculo"
-                      )
-                        .toLowerCase()
-                        .normalize("NFD")
-                        .replace(/[\u0300-\u036f]/g, "")
-                        .replace(/[^a-z0-9]+/g, "-")
-                        .replace(/^-|-$/g, "")}-${app.id}.pdf`}
-                      style={{ textDecoration: "none", flex: 1 }}
-                    >
-                      {({ loading }) => (
-                        <button
+                    <button
                           type="button"
-                          disabled={loading}
+                          disabled={pdfExport.isGenerating}
+                          onClick={() => void pdfExport.download(
+                            () => app.tailored_resume || masterProfile,
+                            resume => {
+                              const slug = resume.personalInfo.fullName.normalize("NFD")
+                                .toLowerCase().replace(/[\u0300-\u036f]/g, "")
+                                .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+                              return `cv-${slug || "curriculo"}-${app.id}.pdf`;
+                            }
+                          )}
                           style={{
-                            width: "100%",
+                            flex: 1,
                             display: "inline-flex",
                             alignItems: "center",
                             justifyContent: "center",
@@ -583,10 +573,8 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                           title="Baixar currículo sob medida para esta vaga"
                         >
                           <Download size={12} />
-                          {loading ? "Gerando..." : "Baixar CV da Vaga"}
+                          Baixar CV da Vaga
                         </button>
-                      )}
-                    </PDFDownloadLink>
 
                     {onSendEmail && (
                       <button
