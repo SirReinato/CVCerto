@@ -1,3 +1,5 @@
+import { SkillAnalysisSchema } from "../_shared/skillAnalysis.ts";
+import { generateWithGemini } from "../_shared/gemini.ts";
 import { aiTimings } from "../_shared/aiTimings.ts";
 // Supabase Edge Function: analyze-skill
 // Runtime: Deno
@@ -121,66 +123,11 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
     }
     parts.push({ text: prompt });
 
-    const modelsToTry = [
-      "gemini-2.5-flash",
-      "gemini-2.0-flash",
-      "gemini-flash-lite-latest",
-    ];
-    let parsedResult: Record<string, unknown> | null = null;
-    let usedModel = modelsToTry[0];
-    let lastError = "Nenhum modelo respondeu.";
-
-    for (const model of modelsToTry) {
-      try {
-        const response = await timing.measure("gemini", () => fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.2,
-              },
-            }),
-          }
-        ));
-
-        if (!response.ok) {
-          const errText = await response.text().catch(() => "");
-          lastError = `${model} (${response.status}): ${errText.slice(0, 200)}`;
-          continue;
-        }
-
-        const data = await response.json();
-        let text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) {
-          lastError = `${model}: resposta vazia do Gemini.`;
-          continue;
-        }
-
-        text = text.trim();
-        if (text.startsWith("```json")) {
-          text = text.replace(/^```json\s*/i, "").replace(/```\s*$/, "");
-        } else if (text.startsWith("```")) {
-          text = text.replace(/^```\s*/, "").replace(/```\s*$/, "");
-        }
-
-        parsedResult = JSON.parse(text);
-        usedModel = model;
-        break;
-      } catch (err) {
-        lastError = `${model}: ${(err as Error).message}`;
-      }
-    }
-
-    if (!parsedResult) {
-      return jsonResponse(
-        { error: `Falha na análise de habilidade via Gemini API: ${lastError}` },
-        500
-      );
-    }
+    const generation = await generateWithGemini({
+      key: GEMINI_API_KEY, parts, schema: SkillAnalysisSchema, measure: timing.measure,
+    });
+    if (!generation) return jsonResponse({ error: "O Gemini não concluiu a geração no prazo ou retornou uma resposta inválida." }, 502);
+    const { data: parsedResult, model: usedModel } = generation;
 
     await timing.measure("persist", () => auth.adminClient.from("ai_generations").insert({
       user_id: auth.user.id,

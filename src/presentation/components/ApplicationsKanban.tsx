@@ -630,6 +630,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
       {selectedAppModal && (
         <InterviewPrepModal
           application={selectedAppModal}
+          masterProfile={masterProfile}
           onClose={() => setSelectedAppModal(null)}
         />
       )}

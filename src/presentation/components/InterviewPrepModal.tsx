@@ -1,3 +1,5 @@
+import type { ResumeData } from "../../domain/entities/Resume";
+import { useAuth } from "../../context/AuthContext";
 import React, { useState } from "react";
 import styled from "styled-components";
 import {
@@ -22,11 +24,12 @@ import {
   HelpCircle,
 } from "lucide-react";
 import type { ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
-import type { FullInterviewDossier, JobAnalysis } from "../../domain/entities/JobAnalysis";
+import { FullInterviewDossierSchema, type FullInterviewDossier } from "../../domain/entities/JobAnalysis";
 import { AiJobAnalysisService, type MockInterviewFeedback } from "../../infrastructure/ai/AiJobAnalysisService";
 
 interface InterviewPrepModalProps {
   application: ApplicationItem;
+  masterProfile: ResumeData;
   onClose: () => void;
 }
 
@@ -492,7 +495,62 @@ const ScoreBadge = styled.div<{ $score: number }>`
       props.$score >= 80 ? "#a7f3d0" : props.$score >= 60 ? "#fde68a" : "#fecaca"};
 `;
 
-export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = ({ application, onClose }) => {
+export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => {
+  const { application, masterProfile, onClose } = props;
+  const { refreshAccessProfile } = useAuth();
+  const rawAnalysis = application.analysis ?? application.jobs?.analysis;
+  const [generated, setGenerated] = useState<FullInterviewDossier>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const legacy = FullInterviewDossierSchema.safeParse(rawAnalysis?.interviewDossier);
+  const dossier = generated ?? (legacy.success ? legacy.data : undefined);
+  if (dossier) return <InterviewDossierContent {...props} dossier={dossier} />;
+
+  const description = application.jobs?.raw_description?.trim();
+  async function generate() {
+    if (!description || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      setGenerated(await AiJobAnalysisService.getDossier({
+        jobTitle: application.jobs?.title,
+        companyName: application.jobs?.companies?.name,
+        jobDescription: description,
+        masterProfile,
+      }, JSON.stringify([application.user_id, application.job_id])));
+    } catch {
+      setError("Não foi possível gerar o dossiê. Verifique seu saldo e tente novamente.");
+    } finally {
+      setBusy(false);
+      void refreshAccessProfile();
+    }
+  }
+
+  return (
+    <Overlay onClick={onClose}>
+      <ModalCard role="dialog" aria-label="Dossiê de entrevista" onClick={event => event.stopPropagation()}>
+        <ModalHeader>
+          <h3>Dossiê de entrevista</h3>
+          <button type="button" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
+        </ModalHeader>
+        <div style={{ padding: 20 }}>
+          {rawAnalysis?.interviewPrep?.motivationResponse && <p>{rawAnalysis.interviewPrep.motivationResponse}</p>}
+          {rawAnalysis?.interviewPrep?.commonQuestions?.map((item: { question: string; suggestedAnswer: string }, index: number) =>
+            <p key={index}><strong>{item.question}</strong> {item.suggestedAnswer}</p>
+          )}
+          {description ? (
+            <button type="button" disabled={busy} onClick={() => void generate()}>
+              {busy ? "Gerando dossiê…" : "Gerar dossiê de entrevista"}
+            </button>
+          ) : <p>A descrição da vaga é necessária para gerar o dossiê.</p>}
+          {error && <p role="alert">{error}</p>}
+        </div>
+      </ModalCard>
+    </Overlay>
+  );
+};
+
+const InterviewDossierContent: React.FC<InterviewPrepModalProps & { dossier: FullInterviewDossier }> = ({ dossier, onClose }) => {
   const [activeTab, setActiveTab] = useState<
     "diagnostico" | "scripts" | "star" | "sabatina" | "salario_perguntas" | "simulador"
   >("diagnostico");
@@ -505,125 +563,18 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = ({ applicat
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const rawAnalysis: JobAnalysis | undefined = application.analysis || application.jobs?.analysis;
-  const dossier: FullInterviewDossier | undefined = rawAnalysis?.interviewDossier;
-
-  // Fallback para dados legados caso a vaga tenha sido analisada antes da versão 2.0
-  const roleTitle = application.jobs?.title || "Analista de Suporte N2/N3";
-  const companyName = application.jobs?.companies?.name || "Empresa Contratante";
-  const matchScore = application.match_overall || rawAnalysis?.matchScores?.overall || 88;
-
-  // Seções com fallbacks determinísticos protegidos
-  const diagnosis = dossier?.executiveDiagnosis || {
-    targetRole: roleTitle,
-    companyName: companyName,
-    overallMatchScore: matchScore,
-    culturalAndTechnicalFit: {
-      immediateStrengths: [
-        "Sustentação corporativa com administração de Microsoft 365 e Active Directory (Brasfort e Truly Informática).",
-        "Certificações oficiais reconhecidas pelo mercado: Microsoft Azure Fundamentals (AZ-900) e ITIL 4 Foundation.",
-        "Resolução de incidentes críticos orientada a cumprimento rigoroso de SLAs e governança de serviços.",
-        "Formação em Análise e Desenvolvimento de Sistemas e Pós-Graduação em Inteligência Artificial em andamento."
-      ],
-      gapsAndOvercomingStrategy: [
-        {
-          gap: "Conhecimentos avançados de infraestrutura Linux ou automação em nuvem",
-          strategy: "Enfatizar a velocidade de aprendizado comprovada pelas certificações AZ-900/ITIL e a familiaridade com arquitetura de redes e scripts."
-        }
-      ],
-      jobSummaryVision: `A ${companyName} busca estabilidade operacional, redução de MTTR em chamados críticos e conformidade nas identidades corporativas de usuários.`
-    }
-  };
-
-  const salary = dossier?.salaryAnalysis || {
-    suggestedCLT: rawAnalysis?.interviewPrep?.salaryExpectationGuide?.suggestedCLT || "R$ 5.000 a R$ 6.800",
-    suggestedPJ: rawAnalysis?.interviewPrep?.salaryExpectationGuide?.suggestedPJ || "R$ 7.500 a R$ 9.500",
-    pricingJustification: rawAnalysis?.interviewPrep?.salaryExpectationGuide?.justification || "Fundamentado na senioridade N2/N3, certificações AZ-900 e ITIL 4 e pós em IA em andamento.",
-    flexibilityTrigger: "Minha pretensão salarial é flexível conforme o pacote de benefícios corporativos (VR/VA, plano de saúde, auxílio home office, PLR e modelo de atuação)."
-  };
-
-  const scripts = dossier?.screeningScripts || {
-    elevatorPitch: `Sou graduado em Análise e Desenvolvimento de Sistemas e atuo na sustentação e suporte técnico corporativo avançado. Na Brasfort e Truly Informática, gerenciei rotinas críticas de infraestrutura, administração de Microsoft 365, Active Directory corporativo e fluxos na plataforma Neppo. Possuo certificações Microsoft Azure Fundamentals (AZ-900) e ITIL 4 Foundation, e atualmente curso pós-graduação em Inteligência Artificial. Busco esta oportunidade na ${companyName} para aplicar essa maturidade operacional e impulsionar a estabilidade e eficiência tecnológica do time.`,
-    helpCompanyChallenge: `Entendo que o principal desafio da ${companyName} é manter alta disponibilidade com rigor em governança e SLAs. Minha vivência em atender centenas de usuários com playbooks ITIL 4 e resolução na causa-raiz permite assumir a demanda com curva zero de adaptação, reduzindo reincidências desde a primeira semana.`,
-    motivation: rawAnalysis?.interviewPrep?.motivationResponse || `O que me motivou a me candidatar à ${companyName} foi a solidez da atuação da empresa e a oportunidade de atuar em projetos com padrões elevados de qualidade e impacto direto na produtividade dos colaboradores.`,
-    transitionReason: `Busco uma transição para expandir meu escopo de atuação e contribuir em um ambiente estruturado que valorize boas práticas de governança em nuvem, melhoria contínua e inovação tecnológica.`
-  };
-
-  const starQuestions = dossier?.behavioralStarQuestions || [
-    {
-      question: "Conte sobre uma situação de incidente crítico sob pressão/crise e como você lidou.",
-      situation: "Durante um pico de operação na Truly Informática, um grupo de usuários corporativos perdeu acesso a serviços essenciais do Microsoft 365 devido a uma inconsistência de sincronização no Active Directory.",
-      task: "Restabelecer o acesso com urgência máxima, contornando o impacto operacional dentro da janela de SLA.",
-      action: "Identifiquei a falha de sincronização de credenciais, apliquei o procedimento de contingência e restabeleci a integridade dos grupos no AD em comunicação transparente com os gestores.",
-      result: "Serviço normalizado em menos de 30 minutos sem perda de dados, com criação de um procedimento operacional padrão para blindar futuras ocorrências.",
-      appliedDifferentials: ["✓ ITIL 4 Incident Management", "✓ SLA rigoroso cumprido", "✓ Criação de POP preventivo"]
-    },
-    {
-      question: "Descreva uma situação em que teve divergência com colegas ou clientes sobre uma solução técnica.",
-      situation: "Um cliente interno solicitou a liberação de privilégios de administrador local que violavam as políticas de segurança corporativa vigentes.",
-      task: "Negociar a recusa do privilégio sem gerar atrito, viabilizando o trabalho do colaborador com segurança.",
-      action: "Apresentei de forma consultiva e empática os riscos de segurança, mapeei a real necessidade da tarefa e criei uma exceção controlada via política segura no Azure/GPO.",
-      result: "O usuário concluiu a tarefa com sucesso e a integridade da estação foi preservada sem violação das diretrizes de TI.",
-      appliedDifferentials: ["✓ Comunicação empática", "✓ Segurança da Informação", "✓ Resolução consultiva"]
-    },
-    {
-      question: "Como você prioriza suas tarefas quando surgem múltiplas demandas simultâneas de alta prioridade?",
-      situation: "Em dias de alta demanda, surgiam simultaneamente solicitações de diretoria e falhas de rede em setores operacionais.",
-      task: "Gerenciar a fila de chamados sem estourar SLAs e mantendo a calma técnica.",
-      action: "Utilizei a matriz de gravidade e urgência do ITIL 4, delegando ações preliminares aos níveis de suporte e comunicando proativamente os solicitantes sobre a previsão de entrega.",
-      result: "100% dos chamados críticos atendidos dentro do tempo contratado com avaliação positiva de satisfação dos usuários.",
-      appliedDifferentials: ["✓ Matriz Gravidade x Urgência", "✓ Comunicação proativa"]
-    }
-  ];
-
-  const sabatina = dossier?.technicalSabatina || [
-    {
-      question: "Qual a diferença entre Azure Active Directory (Microsoft Entra ID) e Active Directory Domain Services (AD DS) local?",
-      idealAnswer: "O AD DS local baseia-se em protocolos legados como Kerberos, NTLM e LDAP organizados em florestas e OUs. Já o Entra ID é uma solução de gerenciamento de identidades em nuvem com protocolos web modernos (OAuth 2.0, SAML, OpenID Connect) e recursos de Acesso Condicional e MFA.",
-      redFlagsToAvoid: "Dizer que o Entra ID é apenas uma cópia virtualizada do AD em um servidor na nuvem."
-    },
-    {
-      question: "Como você investiga e diagnostica um erro de inicialização ou tela azul (BSOD) em uma estação de trabalho?",
-      idealAnswer: "Coleto o minidump (.dmp) para análise de causa-raiz via WinDbg ou BlueScreenView, verifico os logs de eventos do Windows (Event Viewer) sob 'Sistema' e testo memória RAM e integridade de disco com chkdsk/sfc antes de qualquer reinstalação.",
-      redFlagsToAvoid: "Sugerir formatar o computador imediatamente sem antes analisar os logs e identificar a falha."
-    },
-    {
-      question: "O que são Group Policy Objects (GPOs) e qual a ordem de precedência de aplicação (LSDOU)?",
-      idealAnswer: "GPOs são configurações centralizadas de segurança e preferências no domínio. A ordem de precedência é Local, Site, Domínio e Unidade Organizacional (LSDOU), sendo que as políticas aplicadas por último na OU sobrescrevem as anteriores a menos que haja 'No Override'/'Enforced'.",
-      redFlagsToAvoid: "Esquecer a ordem de precedência ou dizer que a política local tem maior prioridade que a da OU."
-    },
-    {
-      question: "Explique como funciona o processo de triagem e escalonamento de incidentes segundo o ITIL 4.",
-      idealAnswer: "No ITIL 4, o foco é a cadeia de valor. Um incidente é registrado, categorizado por impacto e urgência, priorizado na matriz de SLA e tratado para restauração rápida do serviço. Caso a causa-raiz seja desconhecida ou recorrente, abre-se um Gerenciamento de Problemas (Problem Management).",
-      redFlagsToAvoid: "Confundir Gestão de Incidentes (restauração rápida do serviço) com Gestão de Problemas (investigação da causa-raiz definitiva)."
-    },
-    {
-      question: "Como você gerencia o licenciamento e permissões de caixas compartilhadas (Shared Mailboxes) no Microsoft 365?",
-      idealAnswer: "Shared Mailboxes não exigem licença atribuída caso o volume seja inferior a 50GB. O acesso é delegado atribuindo permissões 'Full Access' (acesso total) e 'Send As' ou 'Send on Behalf' aos usuários licenciados através do Centro de Administração do Exchange (EAC) ou PowerShell.",
-      redFlagsToAvoid: "Afirmar que toda caixa compartilhada obrigatoriamente precisa de uma licença paga do M365 Business Standard."
-    }
-  ];
-
-  const sharpness = dossier?.maximumSharpness || {
-    realCasesToRemember: [
-      "Case Brasfort: Administração de infraestrutura, atendimento a chamados de alta complexidade e gestão de acessos.",
-      "Case Truly Informática: Sustentação de Microsoft 365, automação na plataforma Neppo e resolução ágil sob SLA.",
-      "Case Pós em IA e Projetos: Desenvolvimento do sistema CV Certo com arquitetura limpa, IA Gemini e conformidade ATS."
-    ],
-    keyConceptsToReview: [
-      "GPO, OU, Kerberos, DNS, DHCP, IPv4/IPv6",
-      "Entra ID, Acesso Condicional, MFA, Intune/MDM",
-      "SLA, ITIL 4 Incident/Problem/Change Management",
-      "Exchange Online, OneDrive, SharePoint, Licenças M365"
-    ],
-    mindsetAndPostureTip: "Para entrevista com RH: valorize comunicação, foco em pessoas, adaptabilidade e método ITIL. Para entrevista com Gestor Técnico: fale em termos de métricas (MTTR, SLA), causa-raiz, segurança de identidade e proatividade em resolver sem reincidência."
-  };
-
-  const smartQuestions = dossier?.smartQuestionsToAsk || {
-    architectureAndProcesses: "Como está estruturada a governança de identidades e nuvem híbrida da empresa hoje, e quais são os maiores gargalos que vocês pretendem sanar neste trimestre?",
-    first90DaysSuccessCriteria: "Quais seriam as principais entregas ou métricas de atendimento que fariam vocês considerarem essa contratação um grande sucesso nos primeiros 90 dias?",
-    teamAutonomyAndGrowth: "Qual é o nível de autonomia do time de sustentação para propor melhorias de processo, automações de rotina e projetos de modernização tecnológica?"
-  };
+  const {
+    executiveDiagnosis: diagnosis,
+    salaryAnalysis: salary,
+    screeningScripts: scripts,
+    behavioralStarQuestions: starQuestions,
+    technicalSabatina: sabatina,
+    maximumSharpness: sharpness,
+    smartQuestionsToAsk: smartQuestions,
+  } = dossier;
+  const roleTitle = diagnosis.targetRole;
+  const companyName = diagnosis.companyName;
+  const matchScore = diagnosis.overallMatchScore;
 
   // Consolidação de perguntas para o Simulador Interativo
   const allAvailableQuestions = React.useMemo(() => {
