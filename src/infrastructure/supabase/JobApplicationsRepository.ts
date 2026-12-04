@@ -36,9 +36,9 @@ export interface ApplicationItem {
   analysis?: JobAnalysis | null;
   jobs?: {
     title: string;
-    raw_description: string;
+    raw_description?: string;
     source_url?: string | null;
-    analysis?: any;
+    analysis?: JobAnalysis | null;
     companies?: {
       name: string;
     } | null;
@@ -115,42 +115,58 @@ export const JobApplicationsRepository = {
     return application;
   },
 
-  /**
-   * Lista todas as candidaturas do usuário com dados da vaga, empresa e currículo customizado persistido
-   */
-  async listApplications(userId: string): Promise<ApplicationItem[]> {
-    const { data, error } = await supabase
-      .from("job_applications")
+  async listApplications(userId: string, signal: AbortSignal): Promise<ApplicationItem[]> {
+    const pageSize = 100;
+    const summaries: ApplicationItem[] = [];
+
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await supabase.from("job_applications")
+        .select("id, user_id, job_id, status, match_overall, match_technical, match_behavioral, work_model, salary_offered, notes, created_at, jobs(title, source_url, companies(name))")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + pageSize - 1)
+        .abortSignal(signal);
+      if (error) throw error;
+      const page = (data ?? []) as unknown as ApplicationItem[];
+      summaries.push(...page);
+      if (page.length < pageSize) return summaries;
+    }
+  },
+
+  async getApplicationDetails(app: ApplicationItem): Promise<ApplicationItem> {
+    if (app.jobs?.raw_description !== undefined && app.analysis !== undefined) return app;
+    const { data, error } = await supabase.from("job_applications")
       .select("*, jobs(title, raw_description, source_url, analysis, companies(name))")
-      .eq("user_id", userId)
-      .order("created_at", { ascending: false });
-
-    if (error) {
-      console.error("[JobApplicationsRepository] Erro ao listar candidaturas:", error);
-      return [];
-    }
-
-    // Busca versões de currículo salvas para associar ao tailored_resume de cada candidatura
-    const { data: versions } = await supabase
-      .from("resume_versions")
-      .select("application_id, content")
-      .eq("user_id", userId);
-
-    const versionMap = new Map<string, any>();
-    if (versions) {
-      versions.forEach((v: any) => {
-        if (v.application_id && v.content) {
-          versionMap.set(v.application_id, v.content);
-        }
-      });
-    }
-
-    const items = (data as unknown as ApplicationItem[]) || [];
-    return items.map((app) => ({
+      .eq("id", app.id)
+      .eq("user_id", app.user_id)
+      .single();
+    if (error) throw error;
+    const detail = data as unknown as ApplicationItem;
+    const analysis = detail.analysis ?? detail.jobs?.analysis ?? null;
+    return {
       ...app,
-      tailored_resume: versionMap.get(app.id) || app.tailored_resume || null,
-      analysis: app.analysis || (app.jobs as any)?.analysis || null,
-    }));
+      jobs: detail.jobs,
+      analysis,
+      cover_letter: detail.cover_letter ?? analysis?.suggestedCoverLetter,
+      tailored_resume: detail.tailored_resume,
+    };
+  },
+
+  async getApplicationResume(app: ApplicationItem): Promise<ResumeData | null> {
+    if (app.tailored_resume) return app.tailored_resume;
+    const { data, error } = await supabase.from("resume_versions")
+      .select("content")
+      .eq("application_id", app.id)
+      .eq("user_id", app.user_id)
+      .order("version", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw error;
+    if (data?.content) return data.content as unknown as ResumeData;
+    return (await this.getApplicationDetails(app)).tailored_resume ?? null;
   },
 
   /**

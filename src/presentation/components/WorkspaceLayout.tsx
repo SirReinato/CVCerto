@@ -25,10 +25,10 @@ import {
   GraduationCap,
   Shield,
 } from "lucide-react";
-import { PDFDownloadLink } from "@react-pdf/renderer";
+import { useResumePdfDownload } from "./useResumePdfDownload";
 import type { ResumeData } from "../../domain/entities/Resume";
 import type { AiQuotaStatus } from "../../domain/entities/UserAccess";
-import { ResumePDFTemplate, type ResumeTemplateType } from "../templates/ResumePDFTemplate";
+import type { ResumeTemplateType } from "../templates/ResumePDFTemplate";
 import { AtsTextFormatter } from "../../domain/services/AtsTextFormatter";
 import { useToast } from "../../context/ToastContext";
 import { ResumeDiffModal } from "./ResumeDiffModal";
@@ -422,7 +422,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
   const pdfFileName = `cv-${pdfSlug || "curriculo"}.pdf`;
-  const pdfCacheKey = `${template}-${JSON.stringify(activeResume)}`;
+  const pdfExport = useResumePdfDownload();
 
   const handleCopyAtsText = async () => {
     const success = await AtsTextFormatter.copyAtsTextToClipboard(activeResume);
@@ -477,22 +477,15 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
         <NavRight>
           <div style={{ position: "relative" }}>
             <div style={{ display: "flex", gap: 2 }}>
-              <PDFDownloadLink
-                key={pdfCacheKey}
-                document={<ResumePDFTemplate data={activeResume} template={template} />}
-                fileName={pdfFileName}
-                style={{ textDecoration: "none" }}
+              <PrimaryButton
+                type="button"
+                disabled={pdfExport.isGenerating}
+                onClick={() => void pdfExport.download(() => activeResume, () => pdfFileName, template)}
+                style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
               >
-                {({ loading }) => (
-                  <PrimaryButton
-                    disabled={loading}
-                    style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
-                  >
-                    <Download size={14} />
-                    <span>{loading ? "Gerando..." : "Baixar PDF Oficial"}</span>
-                  </PrimaryButton>
-                )}
-              </PDFDownloadLink>
+                <Download size={14} />
+                <span>{pdfExport.isGenerating ? "Gerando..." : "Baixar PDF Oficial"}</span>
+              </PrimaryButton>
               <PrimaryButton
                 type="button"
                 onClick={() => setExportMenuOpen(!exportMenuOpen)}

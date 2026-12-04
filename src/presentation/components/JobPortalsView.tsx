@@ -12,7 +12,7 @@ import {
   Copy,
 } from "lucide-react";
 import { openSideBrowser } from "../../shared/utils/popupLauncher";
-import type { ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
+import { JobApplicationsRepository, type ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
 import type { DailyRadarItem, RadarJobDraft } from "../../domain/entities/DailyJobRadar";
 import { DailyAiJobsRadar } from "./DailyAiJobsRadar";
 import { useToast } from "../../context/ToastContext";
@@ -725,14 +725,18 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
                       <button
                         type="button"
                         className="open-btn"
-                        onClick={() =>
+                        onClick={async () => {
+                          const details = await JobApplicationsRepository.getApplicationDetails(app).catch(() => null);
+                          const url = details?.jobs?.raw_description?.match(/https?:\/\/[^\s]+/)?.[0];
+                          if (url) {
+                            handleOpenSide(url, `${jobTitle} (${companyName})`);
+                            return;
+                          }
                           openSideBrowser(
-                            `https://www.google.com/search?q=${encodeURIComponent(
-                              `${jobTitle} ${companyName} vaga`
-                            )}`,
+                            `https://www.google.com/search?q=${encodeURIComponent(`${jobTitle} ${companyName} vaga`)}`,
                             `${jobTitle} - Busca`
-                          )
-                        }
+                          );
+                        }}
                       >
                         <Search size={13} />
                         Buscar Vaga no Google/Portal

@@ -8,17 +8,23 @@ declare const Deno: {
 
 export const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Expose-Headers": "x-ai-quota",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, x-request-id, apikey, content-type",
 };
 
-export function jsonResponse(body: unknown, status = 200): Response {
+export function jsonResponse(body: unknown, status = 200, quota?: QuotaStatus): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: {
+      ...corsHeaders,
+      "Content-Type": "application/json",
+      ...(quota && { "x-ai-quota": [quota.usage_date, quota.used_count, quota.daily_limit, quota.remaining].join(",") }),
+    },
   });
 }
 
 export interface QuotaStatus {
+  usage_date?: string;
   allowed: boolean;
   used_count: number;
   daily_limit: number;
@@ -127,6 +133,7 @@ export async function consumeDailyAiQuota(
   adminClient: SupabaseClient,
   userId: string
 ): Promise<{ ok: true; quota: QuotaStatus } | { ok: false; response: Response }> {
+  const usageDate = new Intl.DateTimeFormat("sv-SE", {timeZone: "America/Sao_Paulo"}).format(new Date());
   const { data, error } = await adminClient.rpc("consume_ai_quota", {
     p_user_id: userId,
   });
@@ -155,5 +162,5 @@ export async function consumeDailyAiQuota(
     };
   }
 
-  return { ok: true, quota: row };
+  return { ok: true, quota: { ...row, usage_date: usageDate } };
 }

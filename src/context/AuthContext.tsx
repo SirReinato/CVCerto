@@ -21,7 +21,8 @@ interface AuthContextType {
   isActive: boolean;
   mustChangePassword: boolean;
   aiQuota: AiQuotaStatus;
-  refreshAccessProfile: () => Promise<void>;
+  applyQuotaResponse: (response?: Response) => boolean;
+  refreshAccessProfile: (fresh?: boolean) => Promise<void>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -39,10 +40,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isActive, setIsActive] = useState<boolean>(false);
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [aiQuota, setAiQuota] = useState<AiQuotaStatus>(DEFAULT_QUOTA);
+  const currentUserId = useRef<string | null>(null);
+  const inFlight = useRef<{userId: string; promise: Promise<void>} | null>(null);
+  const quotaRevision = useRef(0);
+  const quotaDay = useRef("");
   const loadedUserIdRef = useRef<string | null>(null);
 
   const resetAccessState = useCallback(() => {
     loadedUserIdRef.current = null;
+    inFlight.current = null;
+    quotaRevision.current++;
+    quotaDay.current = "";
     setRole("user");
     setIsActive(false);
     setMustChangePassword(false);
@@ -51,115 +59,131 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const loadAccessProfile = useCallback(
-    async (userId: string, silent = false) => {
-      if (!silent) {
-        setAccessLoading(true);
-      }
-      try {
-        const [profileRes, rolesRes, usedToday] = await Promise.all([
-          supabase
-            .from("profiles")
-            .select("is_active, must_change_password, daily_ai_quota")
-            .eq("id", userId)
-            .maybeSingle(),
-          supabase.from("user_roles").select("role").eq("user_id", userId),
-          SupervisorRepository.getMyDailyUsage(userId),
-        ]);
+    (userId: string, silent = false): Promise<void> => {
+      if (currentUserId.current !== userId) return Promise.resolve();
+      if (inFlight.current?.userId === userId) return inFlight.current.promise;
+      const revisionAtStart = quotaRevision.current;
+      const isCurrent = () => inFlight.current === entry && currentUserId.current === userId;
+      const promise = (async () => {
+        if (!silent) {
+          setAccessLoading(true);
+        }
+        try {
+          const [profileRes, rolesRes, usedToday] = await Promise.all([
+            supabase
+              .from("profiles")
+              .select("is_active, must_change_password, daily_ai_quota")
+              .eq("id", userId)
+              .maybeSingle(),
+            supabase.from("user_roles").select("role").eq("user_id", userId),
+            SupervisorRepository.getMyDailyUsage(userId),
+          ]);
 
-        if (profileRes.error || rolesRes.error) {
-          console.error("[AuthContext] Falha ao carregar perfil de acesso (fail-closed):", {
-            profileError: profileRes.error,
-            rolesError: rolesRes.error,
+          if (!isCurrent()) return;
+          if (profileRes.error || rolesRes.error) {
+            console.error("[AuthContext] Falha ao carregar perfil de acesso (fail-closed):", {
+              profileError: profileRes.error,
+              rolesError: rolesRes.error,
+            });
+            setRole("user");
+            setIsActive(false);
+            setMustChangePassword(false);
+            setAiQuota(DEFAULT_QUOTA);
+            return;
+          }
+
+          const roles = (rolesRes.data ?? []).map((r) => r.role);
+          const resolvedRole: AppRole = roles.includes("admin") ? "admin" : "user";
+          const isSup = resolvedRole === "admin";
+          const active = Boolean(profileRes.data?.is_active);
+          const mustChange = Boolean(profileRes.data?.must_change_password);
+          const dailyLimit = profileRes.data?.daily_ai_quota ?? 10;
+
+          setRole(resolvedRole);
+          setIsActive(active);
+          setMustChangePassword(mustChange);
+          if (revisionAtStart === quotaRevision.current) setAiQuota({
+            usedToday,
+            dailyLimit,
+            remaining: isSup ? 999999 : Math.max(dailyLimit - usedToday, 0),
+            isUnlimited: isSup,
           });
+          loadedUserIdRef.current = userId;
+        } catch (err) {
+          if (!isCurrent()) return;
+          console.error("[AuthContext] Exceção ao carregar acesso (fail-closed):", err);
           setRole("user");
           setIsActive(false);
           setMustChangePassword(false);
           setAiQuota(DEFAULT_QUOTA);
-          return;
+        } finally {
+          if (isCurrent()) {
+            inFlight.current = null;
+            if (!silent) setAccessLoading(false);
+          }
         }
-
-        const roles = (rolesRes.data ?? []).map((r) => r.role);
-        const resolvedRole: AppRole = roles.includes("admin") ? "admin" : "user";
-        const isSup = resolvedRole === "admin";
-        const active = Boolean(profileRes.data?.is_active);
-        const mustChange = Boolean(profileRes.data?.must_change_password);
-        const dailyLimit = profileRes.data?.daily_ai_quota ?? 10;
-
-        setRole(resolvedRole);
-        setIsActive(active);
-        setMustChangePassword(mustChange);
-        setAiQuota({
-          usedToday,
-          dailyLimit,
-          remaining: isSup ? 999999 : Math.max(dailyLimit - usedToday, 0),
-          isUnlimited: isSup,
-        });
-        loadedUserIdRef.current = userId;
-      } catch (err) {
-        console.error("[AuthContext] Exceção ao carregar acesso (fail-closed):", err);
-        setRole("user");
-        setIsActive(false);
-        setMustChangePassword(false);
-        setAiQuota(DEFAULT_QUOTA);
-      } finally {
-        if (!silent) {
-          setAccessLoading(false);
-        }
-      }
+      })();
+      const entry = { userId, promise };
+      inFlight.current = entry;
+      return promise;
     },
     []
   );
 
-  const refreshAccessProfile = useCallback(async () => {
+  const refreshAccessProfile = useCallback(async (fresh = false) => {
     if (!user) return;
+    if (fresh) await inFlight.current?.promise;
     await loadAccessProfile(user.id, true);
   }, [user, loadAccessProfile]);
 
-  useEffect(() => {
-    let isMounted = true;
+  const applyQuotaResponse = useCallback((response?: Response): boolean => {
+    if (!user || currentUserId.current !== user.id) return false;
+    const value = response?.headers.get("x-ai-quota");
+    if (!value || !/^\d{4}-\d{2}-\d{2},\d+,\d+,\d+$/.test(value)) return false;
+    const [date, ...totals] = value.split(",");
+    const today = new Intl.DateTimeFormat("sv-SE", {timeZone: "America/Sao_Paulo"}).format(new Date());
+    if (date !== today) return false;
+    const [usedToday, dailyLimit, remaining] = totals.map(Number);
+    quotaRevision.current++;
+    const sameDay = quotaDay.current === today;
+    quotaDay.current = today;
+    setAiQuota(previous => sameDay && usedToday < previous.usedToday ? previous : {
+      usedToday, dailyLimit, remaining, isUnlimited: remaining === 999999,
+    });
+    return true;
+  }, [user]);
 
+  useEffect(() => {
+    let active = true;
     const safetyTimeout = setTimeout(() => {
-      if (isMounted) setLoading(false);
+      if (active) setLoading(false);
     }, 4000);
 
-    supabase.auth
-      .getSession()
-      .then(async ({ data: { session: currentSession } }) => {
-        if (!isMounted) return;
-        setSession(currentSession);
-        setUser(currentSession?.user ?? null);
-        if (currentSession?.user?.id) {
-          await loadAccessProfile(currentSession.user.id);
-        } else {
-          resetAccessState();
-        }
-        if (isMounted) setLoading(false);
-      })
-      .catch((err) => {
-        console.error("[AuthContext] Erro ao obter sessão:", err);
-        if (isMounted) setLoading(false);
-      })
-      .finally(() => {
-        clearTimeout(safetyTimeout);
-      });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (!isMounted) return;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active) return;
+      clearTimeout(safetyTimeout);
+      const nextUserId = nextSession?.user.id ?? null;
+      if (currentUserId.current !== nextUserId) {
+        currentUserId.current = nextUserId;
+        resetAccessState();
+      }
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
-      if (nextSession?.user?.id) {
-        const isSameUser = loadedUserIdRef.current === nextSession.user.id;
-        void loadAccessProfile(nextSession.user.id, isSameUser);
-      } else {
-        resetAccessState();
+      if (nextUserId) {
+        const silent = loadedUserIdRef.current === nextUserId;
+        if (!silent) setAccessLoading(true);
+        // Com o callback finalizado, a consulta pode obter a sessão do cliente.
+        setTimeout(() => {
+          if (active && currentUserId.current === nextUserId) void loadAccessProfile(nextUserId, silent);
+        }, 0);
       }
       setLoading(false);
     });
 
     return () => {
-      isMounted = false;
+      active = false;
+      currentUserId.current = null;
+      inFlight.current = null;
       clearTimeout(safetyTimeout);
       subscription.unsubscribe();
     };
@@ -191,7 +215,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signOut = async () => {
     await supabase.auth.signOut();
-    resetAccessState();
   };
 
   return (
@@ -207,6 +230,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         mustChangePassword,
         aiQuota,
         refreshAccessProfile,
+        applyQuotaResponse,
         signIn,
         signUp,
         signOut,

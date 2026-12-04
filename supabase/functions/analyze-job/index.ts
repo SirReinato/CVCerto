@@ -1,3 +1,7 @@
+import { z } from "zod";
+import { JobAnalysisSchema, FullInterviewDossierSchema } from "../_shared/jobAnalysis.ts";
+import { generateWithGemini } from "../_shared/gemini.ts";
+import { aiTimings } from "../_shared/aiTimings.ts";
 // Supabase Edge Function: analyze-job
 // Runtime: Deno
 // Objetivo: Analisar o texto da vaga utilizando Google Gemini
@@ -18,16 +22,35 @@ declare const Deno: {
 };
 
 serve(async (req) => {
+  const timing = aiTimings(req, "analyze-job", "v2");
+  const response = await handleRequest(req, timing);
+  if (req.method !== "OPTIONS") timing.finish(response.status);
+  return response;
+});
+
+async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>) {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    const auth = await authenticateActiveUser(req);
+    const auth = await timing.measure("auth", () => authenticateActiveUser(req));
     if (!auth.ok) return auth.response;
 
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
-    const { jobTitle, companyName, jobDescription, masterProfile } = await req.json();
+    const input = z.object({
+      jobTitle: z.string().optional(),
+      companyName: z.string().optional(),
+      jobDescription: z.string().trim().min(1),
+      masterProfile: z.record(z.string(), z.unknown()),
+      requestId: z.string().optional(),
+      mode: z.enum(["analysis", "dossier"]).default("analysis"),
+    }).safeParse(await req.json().catch(() => null));
+    const { jobTitle, companyName, jobDescription, masterProfile, mode, requestId } = input.success
+      ? input.data : { jobDescription: "" };
+
+    timing.correlate(requestId);
+    if (mode === "dossier") timing.setFlow("analyze-dossier");
 
     if (!jobDescription) {
       return jsonResponse({ error: "Descrição da vaga é obrigatória." }, 400);
@@ -40,7 +63,7 @@ serve(async (req) => {
       );
     }
 
-    const quotaResult = await consumeDailyAiQuota(auth.adminClient, auth.user.id);
+    const quotaResult = await timing.measure("quota", () => consumeDailyAiQuota(auth.adminClient, auth.user.id));
     if (!quotaResult.ok) return quotaResult.response;
 
     const prompt = `
@@ -49,7 +72,7 @@ Sua missão é receber:
 1. Perfil Mestre (Base da Verdade do Candidato): Experiências reais, formações, certificações e projetos.
 2. Descrição Completa da Vaga (Job Description): Requisitos, escopo, cultura e desafios da empresa contratante.
 
-A partir desses dados, você deve gerar um dossiê ultra-completo e acionável para a Modal de Preparação para Entrevista e Análise da Vaga.
+Gere somente o JSON solicitado para a análise da vaga ou preparação para entrevista.
 
 REGRA DE OURO (SEM ALUCINAÇÃO):
 As respostas prontas e argumentos devem usar estritamente fatos reais presentes no Perfil Mestre do candidato. Se a vaga exigir algo que o candidato não possui diretamente, trace paralelos de adaptabilidade rápida com as tecnologias que ele já domina, sem mentir.
@@ -64,10 +87,11 @@ ${jobDescription}
 
 PERFIL MESTRE DO CANDIDATO (FATOS REAIS):
 """
-${JSON.stringify(masterProfile, null, 2)}
+${JSON.stringify(masterProfile)}
 """
 
-Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exato:
+Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exato:`;
+    const analysisFormat = `
 {
   "jobTitle": "Cargo Alvo identificado",
   "companyName": "Nome da Empresa identificado",
@@ -90,7 +114,13 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
   ],
   "gaps": ["requisito não atendido 100%"],
   "recommendedHighlight": "Orientação de quais experiências reais priorizar no currículo.",
-  "interviewDossier": {
+  "suggestedCoverLetter": "Apresentação executiva concisa para e-mail da vaga."
+}
+`;
+
+    // Chamada à API do Gemini
+    const dossierFormat = `{
+"interviewDossier": {
     "executiveDiagnosis": {
       "targetRole": "${jobTitle || "Cargo Alvo"}",
       "companyName": "${companyName || "Empresa Contratante"}",
@@ -185,81 +215,32 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
       "first90DaysSuccessCriteria": "Pergunta sobre critérios de sucesso nos 90 dias",
       "teamAutonomyAndGrowth": "Pergunta sobre autonomia do time"
     }
-  },
-  "suggestedCoverLetter": "Apresentação executiva concisa para e-mail da vaga."
-}
-`;
+  }
+}`;
+    const parts = [{ text: prompt + (mode === "dossier" ? dossierFormat : analysisFormat) }];
+    const generation = mode === "dossier"
+      ? await generateWithGemini({
+        key: GEMINI_API_KEY, parts, measure: timing.measure, totalMs: 44000, attemptMs: 28000,
+        schema: z.object({ interviewDossier: FullInterviewDossierSchema }),
+      })
+      : await generateWithGemini({
+        key: GEMINI_API_KEY, parts, measure: timing.measure,
+        schema: JobAnalysisSchema.omit({ interviewDossier: true, interviewPrep: true }),
+      });
+    if (!generation) return jsonResponse({ error: "O Gemini não concluiu a geração no prazo ou retornou uma resposta inválida." }, 502);
+    const { data: analysisResult, model: usedModel } = generation;
 
-    // Chamada à API do Gemini
-    const modelsToTry = [
-      "gemini-2.5-flash",
-      "gemini-2.0-flash",
-      "gemini-flash-lite-latest",
-    ];
-    let analysisResult = null;
-    let usedModel = modelsToTry[0];
-    let lastError = "Nenhum modelo respondeu.";
-
-    for (const model of modelsToTry) {
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.2,
-              },
-            }),
-          }
-        );
-
-        if (!response.ok) {
-          const errText = await response.text().catch(() => "");
-          lastError = `${model} (${response.status}): ${errText.slice(0, 200)}`;
-          continue;
-        }
-
-        const geminiData = await response.json();
-        let text = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) {
-          lastError = `${model}: resposta vazia do Gemini.`;
-          continue;
-        }
-
-        text = text.trim();
-        if (text.startsWith("```json")) {
-          text = text.replace(/^```json\s*/i, "").replace(/```\s*$/, "");
-        } else if (text.startsWith("```")) {
-          text = text.replace(/^```\s*/, "").replace(/```\s*$/, "");
-        }
-
-        analysisResult = JSON.parse(text);
-        usedModel = model;
-        break;
-      } catch (err) {
-        lastError = `${model}: ${(err as Error).message}`;
-      }
-    }
-
-    if (!analysisResult) {
-      return jsonResponse({ error: `Falha na geração via Gemini API: ${lastError}` }, 500);
-    }
-
-    await auth.adminClient.from("ai_generations").insert({
+    await timing.measure("persist", () => auth.adminClient.from("ai_generations").insert({
       user_id: auth.user.id,
       kind: "analyze_job",
       model: usedModel,
-      prompt_version: "v1",
+      prompt_version: mode === "dossier" ? "v2-dossier" : "v2",
       request: { jobTitle: jobTitle ?? null, companyName: companyName ?? null },
       response: analysisResult,
-    });
+    }));
 
-    return jsonResponse(analysisResult, 200);
+    return jsonResponse(analysisResult, 200, quotaResult.quota);
   } catch (error) {
     return jsonResponse({ error: (error as Error).message }, 500);
   }
-});
+}

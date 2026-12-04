@@ -405,6 +405,43 @@ test.describe("Radar Diário de Vagas IA", () => {
     await expect(page.getByTestId("radar-card-item-2")).toBeVisible();
   });
 
+  test("reabre Portais com os itens atuais sem invocar o Radar concluído", async ({ page }) => {
+    await setupAuthenticatedRadarMocks(page);
+    let invocations = 0;
+    page.on("request", request => {
+      if (request.url().includes("/functions/v1/daily-ai-jobs-radar")) invocations++;
+    });
+    await page.goto("/");
+    const portals = page.getByRole("button", { name: /Portais de Vagas/i });
+    await portals.click();
+    await expect(page.getByTestId("radar-card-item-1")).toBeVisible();
+    await page.getByRole("button", { name: /CRM Candidaturas/i }).click();
+    await portals.click();
+    await expect(page.getByTestId("radar-card-item-1")).toBeVisible();
+    expect(invocations).toBe(0);
+  });
+
+  test("permite nova tentativa após falha registrada no dia", async ({ page }) => {
+    await setupAuthenticatedRadarMocks(page);
+    const modes: string[] = [];
+    const failedRun = { status: "failed", error_message: "Falha temporária no Radar" };
+    await page.route("**/rest/v1/daily_job_radar_runs*", route => route.fulfill({ json: [failedRun] }));
+    await page.route("**/functions/v1/daily-ai-jobs-radar*", async route => {
+      const { mode } = route.request().postDataJSON();
+      modes.push(mode);
+      const run = mode === "retry" ? { ...failedRun, status: "completed" } : failedRun;
+      await route.fulfill({ json: { status: run.status, run, items: [] } });
+    });
+
+    await page.goto("/");
+    await page.getByRole("button", { name: /Portais de Vagas/i }).click();
+    const retry = page.getByRole("button", { name: /Tentar novamente hoje/i });
+    await expect(retry).toBeEnabled();
+    await retry.click();
+    await expect(retry).toHaveCount(0);
+    expect(modes).toEqual(["auto", "retry"]);
+  });
+
   test("aplica filtros rápidos corretamente", async ({ page }) => {
     await setupAuthenticatedRadarMocks(page);
     await page.goto("/");

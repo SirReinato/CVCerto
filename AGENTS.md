@@ -200,7 +200,9 @@ CVCerto/
 ├── 00-anything/               # Diretório OBRIGATÓRIO para drafts, specs, relatórios EGM e notas
 │   ├── 01 - setup agents e base 2026-11-26/ # Subpasta de isolamento da adequação inicial
 │   ├── 02 - pesquisa-diaria-vagas-ia 2026-11-26/ # Specs, revisões EGM e issues do Radar Diário IA
-│   └── 03 - rbac-supervisor-e-banco 2026-12-02/ # Specs, revisões EGM e relatórios do RBAC & Supervisor
+│   ├── 03 - rbac-supervisor-e-banco 2026-12-02/ # Specs, revisões EGM e relatórios do RBAC & Supervisor
+│   ├── 04 - diagnostico-desempenho 2026-12-03/ # Diagnóstico dos cliques e IA, benchmark local e propostas
+│   └── 05 - melhorias-desempenho 2026-12-03/ # Validação, comparação local e resumo de telemetria
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -227,10 +229,16 @@ CVCerto/
 │   │   └── 004_rbac_supervisor_quotas.sql
 │   └── functions/
 │       ├── _shared/
-│       │   └── auth.ts        # Helper compartilhado (CORS, JWT, is_active, is_supervisor, consume_ai_quota)
+│       │   ├── auth.ts        # Autorização, cota e cabeçalho de saldo
+│       │   ├── aiTimings.ts   # Duração e correlação das etapas de IA
+│       │   ├── gemini.ts      # Deadline, fallback e validação do JSON
+│       │   ├── jobAnalysis.ts # Contratos Zod de vaga e dossiê compartilhados com o frontend
+│       │   └── skillAnalysis.ts # Contrato Zod de habilidade
 │       ├── analyze-job/
+│       │   ├── deno.json      # Mapeamento da dependência Zod compartilhada
 │       │   └── index.ts
 │       ├── analyze-skill/
+│       │   ├── deno.json      # Mapeamento da dependência Zod compartilhada
 │       │   └── index.ts
 │       ├── daily-ai-jobs-radar/
 │       │   ├── index.ts
@@ -254,11 +262,11 @@ CVCerto/
     │   ├── rules/             # Regras puras (FactAntiHallucinationValidator.ts, ResumeTailoringEngine.ts)
     │   └── services/          # Serviços de domínio (AtsTextFormatter.ts)
     ├── infrastructure/        # Camada de Infraestrutura (integrações externas)
-    │   ├── ai/                # AiJobAnalysisService.ts, AiSkillAnalysisService.ts
+    │   ├── ai/                # AiJobAnalysisService.ts, AiSkillAnalysisService.ts, measureAiInteraction.ts
     │   ├── mail/              # OutlookGraphMailService.ts
     │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar, Supervisor)
     ├── presentation/          # Camada de Apresentação
-    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, etc.
+    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, useResumePdfDownload, etc.
     │   └── templates/         # ResumePDFTemplate.tsx (@react-pdf/renderer)
     ├── rotas/                 # Roteamento declarativo
     │   ├── AppRoutes.tsx      # BrowserRouter com /login, / (protegida) e fallback *
@@ -304,7 +312,7 @@ main.tsx (PWA registerSW)
                            └─ GlobalStyle (reset via styled-components)
                                 └─ AppRoutes (BrowserRouter)
                                      ├─ /login -> Login.tsx
-                                     ├─ ProtectedRoute -> / -> Home.tsx (WorkspaceLayout + abas lazy)
+                                     ├─ ProtectedRoute -> / -> Home.tsx (lazy, WorkspaceLayout + abas lazy)
                                      └─ * -> Navigate to "/"
 ```
 
@@ -335,7 +343,10 @@ main.tsx (PWA registerSW)
 1. **Base da Verdade (Anti-Alucinação)**: Toda adaptação de currículo gerada pela IA deve ser validada contra os fatos reais cadastrados no Perfil Mestre (`FactAntiHallucinationValidator.ts`), proibindo invenção de experiências, cargos ou certificações.
 2. **Autenticação e Isolamento por Usuário**: Todas as rotas do workspace (`/`) exigem sessão válida via `ProtectedRoute.tsx` (Supabase Auth) e respeitam políticas RLS no PostgreSQL.
 3. **Estilização uniforme**: Novos componentes devem consumir `props.theme` via `ThemeProvider` e seguir estritamente o sufixo `Stl` sem imports de `.css` em `src/`.
-4. **Exportação Dupla (Visual + ATS)**: O sistema deve suportar visualização/exportação em PDF estilizado (`ResumePDFTemplate.tsx`) e texto limpo otimizado para leitores ATS (`AtsTextFormatter.ts`).
+4. **Exportação Dupla (Visual + ATS)**: O sistema deve suportar visualização/exportação em PDF estilizado gerado no clique de exportação (`useResumePdfDownload.ts` e `ResumePDFTemplate.tsx`) e texto limpo otimizado para leitores ATS (`AtsTextFormatter.ts`).
+
+5. **Análise de vaga e entrevista**: A análise inicial retorna aderência, requisitos e carta. O dossiê salvo é usado quando existe. A geração sob demanda usa uma unidade da cota para usuário comum. O cliente reaproveita o resultado em memória durante a sessão para a mesma vaga e o mesmo Perfil Mestre.
+6. **Histórico de candidaturas**: A entrada lê resumos paginados. Detalhes, análises e versões de currículo são carregados nas ações que os consomem. As métricas do funil são calculadas com todos os resumos.
 
 ---
 
@@ -383,9 +394,9 @@ Como este projeto pode ser executado em diferentes computadores, sistemas operac
 | Parâmetro | Detecção da Máquina Atual (Atualizado Dinamicamente) |
 | :--- | :--- |
 | **Sistema Operacional Detectado** | Windows 10/11 (PowerShell) |
-| **Variável `PLAYWRIGHT_BROWSERS_PATH`** | `C:\Users\renato.lima\AppData\Local\ms-playwright` |
-| **Componentes Validados no Ambiente** | `chromium-1248`, `chromium-1254`, `chromium-1255` (v159.0.8154.6), `chromium_headless_shell-1255`, `ffmpeg-1013`, `winldd-1007` |
-| **Reutilização Global Ativa** | Sim (não requer downloads adicionais no `node_modules`) |
+| **Variável `PLAYWRIGHT_BROWSERS_PATH`** | `Não definida nesta máquina. Cache padrão em %LOCALAPPDATA%\ms-playwright` |
+| **Componentes Validados no Ambiente** | `chromium-1217`, `chromium-1254`, `chromium_headless_shell-1217`, `chromium_headless_shell-1254`, `ffmpeg-1013`, `winldd-1007` |
+| **Reutilização Global Ativa** | Chromium headless 1254 reutilizado no benchmark via CHROMIUM_EXECUTABLE. Playwright 1.65.1 procura 1255 por padrão. |
 
 ### 2. Configuração (`playwright.config.ts`)
 O projeto utiliza `playwright.config.ts` apontando para `./tests/e2e`, `baseURL: 'http://localhost:5179'`, `headless: true` e `webServer` com `npm run dev -- --port 5179`.
@@ -466,6 +477,8 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-03 | Codex | Implementadas cinco etapas de desempenho. Telemetria de IA, tentativas com prazo, dossiê e PDF sob demanda, histórico paginado, saldo autoritativo e reaproveitamento do Radar concluído. Contratos da IA usam Zod 4.6.6 no frontend e na Edge. |
+| 2026-12-03 | Codex | Registrado diagnóstico de desempenho em 00-anything/04 com medições do Kanban, análise do caminho de IA e propostas priorizadas. Atualizada a detecção local de Chromium. |
 | 2026-11-26 | Agente IA | Adaptação integral do `AGENTS.md` para o projeto **CVCerto** preservando 100% das regras obrigatórias do modelo base (governança, Git flow, Linear/copiável, `00-anything/`, zero-CSS em `src/`, sufixo `Stl`, `graphify`, Playwright inteligente e SAST/segurança) e adequação da base (`CLAUDE.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `playwright.config.ts`, `tests/e2e/rotas.spec.ts`, `ThemeProvider` em `App.tsx`, tokens padrão em `theme.ts` e `.gitignore`). |
 | 2026-11-26 | Agente IA | **SIR-175 (Fase 1 — Radar Diário IA):** Criação da migration `supabase/migrations/003_daily_job_radar.sql` (`set_updated_at()`, `daily_job_radar_runs`, `daily_job_radar_items` e políticas RLS), espelhamento em `supabase/consolidated_schema.sql` (17 tabelas) e documentação de `ADZUNA_APP_ID`/`ADZUNA_APP_KEY` em `.env.example`. |
 | 2026-11-26 | Agente IA | **SIR-176 (Fase 2 — Radar Diário IA):** Criação de `JobSourceAdapter.ts` (`AdzunaBrAdapter` com `what_or`, `sort_by=date`, `max_days_old=7`, `results_per_page=50`, timeout `8000ms`) e `deterministicFilter.ts` (PT-BR, precedência `remoto > hibrido > presencial`, Brasília-DF, validação `http:`/`https:`, `fingerprint` SHA-256 e `deriveFitCategory`). |
