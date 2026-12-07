@@ -161,7 +161,7 @@ export const ForcePasswordChangeGate: React.FC = () => {
       if (rpcError) throw rpcError;
 
       showSuccess("Senha atualizada com sucesso! Liberando seu workspace...", "Primeiro Acesso");
-      await refreshAccessProfile();
+      await refreshAccessProfile(true);
     } catch (err) {
       const msg = (err as Error).message || "Não foi possível atualizar sua senha.";
       setErrorMsg(msg);

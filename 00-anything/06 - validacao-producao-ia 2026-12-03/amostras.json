@@ -1,0 +1,846 @@
+{
+  "baseline": {
+    "summary": {
+      "count": 32,
+      "valid": 29,
+      "p50": 11456,
+      "p95": 41219,
+      "errors": 3,
+      "regions": [
+        "sa-east-1"
+      ]
+    },
+    "rows": [
+      {
+        "status": 200,
+        "ms": 10936,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 9636,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 500,
+        "ms": 4974,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 11794,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 12852,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 10627,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 44541,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 12239,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 7871,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 8410,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 12760,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 11456,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 9981,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 11738,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 9609,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 11584,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 8871,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 11640,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 12197,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 41219,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 500,
+        "ms": 2982,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 11817,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 8090,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 11626,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 11600,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 10533,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 500,
+        "ms": 5097,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 10273,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 8680,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 12440,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 8698,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 8446,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": null
+      }
+    ]
+  },
+  "after": {
+    "summary": {
+      "count": 32,
+      "valid": 21,
+      "p50": 5718,
+      "p95": 6644,
+      "errors": 11,
+      "regions": [
+        "sa-east-1"
+      ]
+    },
+    "rows": [
+      {
+        "status": 502,
+        "ms": 4862,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 6644,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 5033,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 5807,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 1043,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 502,
+        "ms": 5286,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 5718,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6242,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6114,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 3437,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6832,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 3511,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 4059,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6104,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 1032,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 502,
+        "ms": 2712,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 6357,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6316,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 1170,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 6204,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 3028,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 2249,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 1545,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 2922,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6052,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5620,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5056,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5049,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5323,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 3377,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 2984,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 502,
+        "ms": 3086,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      }
+    ]
+  },
+  "afterPaced": {
+    "summary": {
+      "count": 32,
+      "valid": 30,
+      "p50": 5989,
+      "p95": 7218,
+      "errors": 2,
+      "regions": [
+        "sa-east-1"
+      ]
+    },
+    "rows": [
+      {
+        "status": 200,
+        "ms": 6632,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6066,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6126,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5338,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5979,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 7026,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 2498,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 7134,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 3601,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 14590,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 6881,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6390,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 2769,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6750,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 2956,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5243,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5034,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 4293,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 7965,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6254,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 7218,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 4136,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 3281,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6085,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 4686,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 3104,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5367,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6092,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 502,
+        "ms": 3973,
+        "valid": false,
+        "region": "sa-east-1",
+        "quotaHeader": false,
+        "errorCode": "http-error"
+      },
+      {
+        "status": 200,
+        "ms": 6033,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 6501,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      },
+      {
+        "status": 200,
+        "ms": 5989,
+        "valid": true,
+        "region": "sa-east-1",
+        "quotaHeader": true,
+        "errorCode": null
+      }
+    ]
+  },
+  "release": {
+    "sourceCommit": "0c67f6a",
+    "functions": [
+      {
+        "slug": "daily-ai-jobs-radar",
+        "status": "ACTIVE",
+        "version": 6,
+        "verify_jwt": true,
+        "import_map": false,
+        "updated_at": 1796348534722
+      },
+      {
+        "slug": "analyze-job",
+        "status": "ACTIVE",
+        "version": 3,
+        "verify_jwt": true,
+        "import_map": true,
+        "updated_at": 1796348542068
+      },
+      {
+        "slug": "analyze-skill",
+        "status": "ACTIVE",
+        "version": 3,
+        "verify_jwt": true,
+        "import_map": true,
+        "updated_at": 1796348527651
+      }
+    ],
+    "smoke": {
+      "skillStatus": 200,
+      "skillValid": true,
+      "radarStatus": 403
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import { measureAiInteraction } from "../../infrastructure/ai/measureAiInteraction";
 import React, { useState, useRef } from "react";
 import styled from "styled-components";
 import {
@@ -409,7 +410,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
   onGoToPreview,
 }) => {
   const { showSuccess, showError, showWarning } = useToast();
-  const { isSupervisor, aiQuota, refreshAccessProfile } = useAuth();
+  const { isSupervisor, aiQuota, refreshAccessProfile, applyQuotaResponse } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [textDescription, setTextDescription] = useState("");
@@ -458,7 +459,10 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
       return;
     }
 
+    const interaction = measureAiInteraction(fileBase64 ? "analyze-skill-file" : "analyze-skill");
     setIsAnalyzing(true);
+    interaction.afterPaint("feedback");
+    let quotaUpdated = false;
     try {
       const result = await AiSkillAnalysisService.analyzeSkill({
         textDescription: textDescription.trim() || undefined,
@@ -466,7 +470,8 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
         fileMimeType: selectedFile?.type || "application/pdf",
         fileName: selectedFile?.name,
         currentMasterProfile: masterProfile,
-      });
+      }, interaction.id, response => { quotaUpdated = applyQuotaResponse(response); });
+      interaction.afterPaint("result");
 
       setAnalyzedResult(result);
       setEditableTitle(result.title);
@@ -475,13 +480,14 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
       setEditableWorkload(result.workload || "");
       showSuccess("Habilidade analisada e estruturada com sucesso pela IA!", "Fatos Extraídos");
     } catch (err) {
+      interaction.record("error");
       showError(
         (err as Error).message || "Não foi possível analisar os dados da habilidade.",
         "Erro na Análise"
       );
     } finally {
       setIsAnalyzing(false);
-      await refreshAccessProfile();
+      if (!quotaUpdated) await refreshAccessProfile();
     }
   };
 

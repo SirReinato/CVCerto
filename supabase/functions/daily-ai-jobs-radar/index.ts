@@ -1,3 +1,5 @@
+import { aiTimings } from "../_shared/aiTimings.ts";
+import { generateWithGemini } from "../_shared/gemini.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.24.2";
@@ -24,7 +26,6 @@ const corsHeaders = {
 
 const MAX_DAILY_CANDIDATES = 12;
 const STALE_RUNNING_MS = 5 * 60 * 1000;
-const GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
 
 const RequestBodySchema = z.object({
   mode: z.enum(["auto", "retry"]).default("auto"),
@@ -151,7 +152,8 @@ async function deduplicateAgainstDatabase(
 async function classifyCandidatesWithGemini(
   geminiApiKey: string,
   masterFacts: MasterFactRow[],
-  candidates: FilteredCandidateJob[]
+  candidates: FilteredCandidateJob[],
+  timing: ReturnType<typeof aiTimings>
 ): Promise<z.infer<typeof GeminiTriageResponseSchema>> {
   const prompt = `
 Você é um Tech Recruiter Sênior especialista em Inteligência Artificial no Brasil.
@@ -181,54 +183,27 @@ ${JSON.stringify(
 )}
 `;
 
-  for (const model of GEMINI_MODELS) {
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiApiKey}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.2,
-            },
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        continue;
-      }
-
-      const geminiData = (await response.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-      };
-      let rawText = geminiData.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) continue;
-
-      rawText = rawText.trim();
-      if (rawText.startsWith("```json")) {
-        rawText = rawText.replace(/^```json\s*/i, "").replace(/```\s*$/, "");
-      } else if (rawText.startsWith("```")) {
-        rawText = rawText.replace(/^```\s*/, "").replace(/```\s*$/, "");
-      }
-
-      const parsedJson: unknown = JSON.parse(rawText);
-      const validated = GeminiTriageResponseSchema.safeParse(parsedJson);
-      if (validated.success) {
-        return validated.data;
-      }
-    } catch {
-      // Tenta o próximo modelo fallback
-    }
-  }
+  const generation = await generateWithGemini({
+    key: geminiApiKey,
+    parts: [{ text: prompt }],
+    schema: GeminiTriageResponseSchema,
+    measure: timing.measure,
+    totalMs: 44000,
+    attemptMs: 28000,
+  });
+  if (generation) return generation.data;
 
   throw new Error("Falha na classificação preliminar via Gemini API.");
 }
 
 serve(async (req: Request) => {
+  const timing = aiTimings(req, "daily-ai-jobs-radar", "v2");
+  const response = await handleRequest(req, timing);
+  if (req.method !== "OPTIONS") timing.finish(response.status);
+  return response;
+});
+
+async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>) {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -243,7 +218,7 @@ serve(async (req: Request) => {
   }
 
   // 1. Autenticação obrigatória por JWT + verificação de supervisor
-  const auth = await authenticateActiveUser(req);
+  const auth = await timing.measure("auth", () => authenticateActiveUser(req));
   if (!auth.ok) return auth.response;
 
   if (!auth.isSupervisor) {
@@ -390,22 +365,15 @@ serve(async (req: Request) => {
   // 5. Pipeline de coleta, pré-filtro, deduplicação e triagem Gemini
   try {
     const adapter = new AdzunaBrAdapter();
-    const rawCandidates = await adapter.fetchJobs({
+    const rawCandidates = await timing.measure("adzuna", () => adapter.fetchJobs({
       page: 1,
       resultsPerPage: 50,
       maxDaysOld: 14,
       timeoutMs: 8000,
-    });
+    }));
 
-    const stage1Candidates = await filterAndDeduplicateCandidates(rawCandidates);
-    const dedupedCandidates = await deduplicateAgainstDatabase(
-      adminClient,
-      userId,
-      stage1Candidates
-    );
-    console.log(
-      `[radar-debug] raw=${rawCandidates.length} stage1=${stage1Candidates.length} deduped=${dedupedCandidates.length}`,
-      rawCandidates.slice(0, 3).map((r) => `${r.title} @ ${r.locationRaw}`)
+    const dedupedCandidates = await timing.measure("deduplication", async () =>
+      deduplicateAgainstDatabase(adminClient, userId, await filterAndDeduplicateCandidates(rawCandidates))
     );
     const batch = dedupedCandidates.slice(0, MAX_DAILY_CANDIDATES);
 
@@ -413,7 +381,8 @@ serve(async (req: Request) => {
       const triage = await classifyCandidatesWithGemini(
         geminiApiKey,
         masterFacts as MasterFactRow[],
-        batch
+        batch,
+        timing
       );
 
       const scoreByFingerprint = new Map(
@@ -448,19 +417,19 @@ serve(async (req: Request) => {
         };
       });
 
-      const { error: upsertError } = await adminClient
+      const { error: upsertError } = await timing.measure("persist", () => adminClient
         .from("daily_job_radar_items")
         .upsert(rowsToInsert, {
           onConflict: "user_id,fingerprint",
           ignoreDuplicates: true,
-        });
+        }));
 
       if (upsertError) {
         throw upsertError;
       }
     }
 
-    const { data: completedRun, error: completeError } = await adminClient
+    const { data: completedRun, error: completeError } = await timing.measure("persist", () => adminClient
       .from("daily_job_radar_runs")
       .update({
         status: "completed",
@@ -469,7 +438,7 @@ serve(async (req: Request) => {
       })
       .eq("id", activeRun.id)
       .select("*")
-      .single();
+      .single());
 
     if (completeError) {
       throw completeError;
@@ -494,4 +463,4 @@ serve(async (req: Request) => {
 
     return jsonResponse({ error: message }, 500);
   }
-});
+}

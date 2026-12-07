@@ -417,6 +417,10 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
         if (isCancelled) return;
         setItems(cachedItems);
         setTodayRun(cachedRun);
+        if (cachedRun?.status === "completed") {
+          setTriggerStatus("already_ran");
+          return;
+        }
       } catch {
         // Falha silenciosa ao ler cache inicial; atualização tentará recuperar
       }

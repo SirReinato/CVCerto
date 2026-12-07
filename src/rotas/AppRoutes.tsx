@@ -1,7 +1,9 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import Home from "../screens/Home";
 import Login from "../screens/Login";
 import ProtectedRoute from "./ProtectedRoute";
+
+const Home = lazy(() => import("../screens/Home"));
 
 const AppRoutes = () => {
   return (
@@ -11,7 +13,7 @@ const AppRoutes = () => {
         
         {/* Rotas Privadas (Protegidas pelo Supabase Auth) */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<Suspense fallback={<p role="status">Carregando área de trabalho…</p>}><Home /></Suspense>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

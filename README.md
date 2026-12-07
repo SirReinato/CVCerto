@@ -50,3 +50,14 @@ A aba **Portais de Vagas** inclui o módulo **Radar Diário de Vagas IA** (restr
 ## Documentação para Agentes de IA
 
 Consulte [AGENTS.md](./AGENTS.md) para regras obrigatórias de arquitetura, Git, testes, segurança e convenções do projeto.
+
+
+## Desempenho do workspace
+
+O PDF é gerado ao clicar em **Baixar PDF Oficial** ou **Baixar CV da Vaga**. O login não antecipa os módulos de PDF e gráficos. A PWA mantém o precache completo para uso offline após a instalação.
+
+A análise de vaga entrega aderência, requisitos ATS e carta. No CRM, **Dicas & Vaga** abre dados de preparação já salvos ou oferece **Gerar dossiê de entrevista**. Uma nova geração consome uma unidade da cota de usuários comuns. Reabrir o mesmo dossiê na sessão reaproveita o resultado enquanto o perfil e a vaga são os mesmos.
+
+Ao reabrir **Portais de Vagas** após uma execução concluída, o Radar consulta os itens atuais e reaproveita a execução da data em São Paulo. O botão de nova tentativa aparece quando a execução registrada falha.
+
+O frontend e as Edge Functions registram durações e um identificador aleatório de correlação. O [roteiro de validação](./00-anything/05%20-%20melhorias-desempenho%202026-12-03/validacao.md) documenta as medições e o cálculo de percentis.

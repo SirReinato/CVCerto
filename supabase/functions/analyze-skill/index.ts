@@ -1,3 +1,7 @@
+import { z } from "zod";
+import { SkillAnalysisSchema } from "../_shared/skillAnalysis.ts";
+import { generateWithGemini } from "../_shared/gemini.ts";
+import { aiTimings } from "../_shared/aiTimings.ts";
 // Supabase Edge Function: analyze-skill
 // Runtime: Deno
 // Objetivo: Analisar certificados/habilidades via Google Gemini com autenticação, cota diária e sem dados pessoais fixos.
@@ -17,12 +21,19 @@ declare const Deno: {
 };
 
 serve(async (req) => {
+  const timing = aiTimings(req, "analyze-skill", "v2");
+  const response = await handleRequest(req, timing);
+  if (req.method !== "OPTIONS") timing.finish(response.status);
+  return response;
+});
+
+async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>) {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    const auth = await authenticateActiveUser(req);
+    const auth = await timing.measure("auth", () => authenticateActiveUser(req));
     if (!auth.ok) return auth.response;
 
     const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
@@ -33,17 +44,35 @@ serve(async (req) => {
       );
     }
 
-    const { textDescription, fileBase64, fileMimeType, fileName, currentMasterProfile } =
-      await req.json();
+    const input = z.object({
+      textDescription: z.string().trim().optional(),
+      fileBase64: z.string().optional(),
+      fileMimeType: z.string().optional(),
+      fileName: z.string().optional(),
+      requestId: z.string().optional(),
+      currentMasterProfile: z.object({
+        personalInfo: z.object({
+          fullName: z.string().optional(),
+          targetRoleOrTags: z.string().optional(),
+        }).optional(),
+        certifications: z.array(z.object({ name: z.string() })).optional(),
+        education: z.array(z.object({ degree: z.string(), institution: z.string() })).optional(),
+        skills: z.array(z.object({ categoryName: z.string() })).optional(),
+      }).optional(),
+    }).safeParse(await req.json().catch(() => null));
+    if (!input.success) return jsonResponse({ error: "Dados da análise inválidos." }, 400);
 
-    if (!textDescription && !fileBase64) {
+    const { textDescription, fileBase64, fileMimeType, fileName, currentMasterProfile, requestId } = input.data;
+    timing.correlate(requestId);
+    if (fileBase64) timing.setFlow("analyze-skill-file");
+    if (!textDescription && !(fileBase64 && fileMimeType)) {
       return jsonResponse(
         { error: "Informe uma descrição ou anexe um arquivo de certificado." },
         400
       );
     }
 
-    const quotaResult = await consumeDailyAiQuota(auth.adminClient, auth.user.id);
+    const quotaResult = await timing.measure("quota", () => consumeDailyAiQuota(auth.adminClient, auth.user.id));
     if (!quotaResult.ok) return quotaResult.response;
 
     const candidateName =
@@ -113,78 +142,23 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
     }
     parts.push({ text: prompt });
 
-    const modelsToTry = [
-      "gemini-2.5-flash",
-      "gemini-2.0-flash",
-      "gemini-flash-lite-latest",
-    ];
-    let parsedResult: Record<string, unknown> | null = null;
-    let usedModel = modelsToTry[0];
-    let lastError = "Nenhum modelo respondeu.";
+    const generation = await generateWithGemini({
+      key: GEMINI_API_KEY, parts, schema: SkillAnalysisSchema, measure: timing.measure,
+    });
+    if (!generation) return jsonResponse({ error: "O Gemini não concluiu a geração no prazo ou retornou uma resposta inválida." }, 502);
+    const { data: parsedResult, model: usedModel } = generation;
 
-    for (const model of modelsToTry) {
-      try {
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig: {
-                responseMimeType: "application/json",
-                temperature: 0.2,
-              },
-            }),
-          }
-        );
-
-        if (!response.ok) {
-          const errText = await response.text().catch(() => "");
-          lastError = `${model} (${response.status}): ${errText.slice(0, 200)}`;
-          continue;
-        }
-
-        const data = await response.json();
-        let text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) {
-          lastError = `${model}: resposta vazia do Gemini.`;
-          continue;
-        }
-
-        text = text.trim();
-        if (text.startsWith("```json")) {
-          text = text.replace(/^```json\s*/i, "").replace(/```\s*$/, "");
-        } else if (text.startsWith("```")) {
-          text = text.replace(/^```\s*/, "").replace(/```\s*$/, "");
-        }
-
-        parsedResult = JSON.parse(text);
-        usedModel = model;
-        break;
-      } catch (err) {
-        lastError = `${model}: ${(err as Error).message}`;
-      }
-    }
-
-    if (!parsedResult) {
-      return jsonResponse(
-        { error: `Falha na análise de habilidade via Gemini API: ${lastError}` },
-        500
-      );
-    }
-
-    await auth.adminClient.from("ai_generations").insert({
+    await timing.measure("persist", () => auth.adminClient.from("ai_generations").insert({
       user_id: auth.user.id,
       kind: "analyze_skill",
       model: usedModel,
       prompt_version: "v1",
       request: { fileName: fileName ?? null, hasText: Boolean(textDescription) },
       response: parsedResult,
-    });
+    }));
 
-    return jsonResponse(parsedResult, 200);
+    return jsonResponse(parsedResult, 200, quotaResult.quota);
   } catch (error) {
     return jsonResponse({ error: (error as Error).message }, 500);
   }
-});
+}

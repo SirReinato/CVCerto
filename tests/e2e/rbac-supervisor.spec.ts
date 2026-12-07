@@ -186,6 +186,47 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     await expect(page.getByLabel("Nova senha", { exact: true })).toBeVisible();
   });
 
+  test("revalida após trocar senha mesmo com uma leitura anterior em andamento", async ({ page }) => {
+    const userId = "user-changing-password";
+    await setupAuthSession(page, {
+      userId,
+      email: "teste@example.invalid",
+      role: "user",
+      isActive: true,
+      mustChangePassword: true,
+    });
+
+    let mustChange = true;
+    let accessReads = 0;
+    let staleReadStarted!: () => void;
+    const staleRead = new Promise<void>(resolve => { staleReadStarted = resolve; });
+    let releaseStale!: () => void;
+    const staleResponse = new Promise<void>(resolve => { releaseStale = resolve; });
+    await page.route("**/rest/v1/profiles*", async route => {
+      const row = { id: userId, is_active: true, must_change_password: mustChange, daily_ai_quota: 10 };
+      if (++accessReads === 2) {
+        staleReadStarted();
+        await staleResponse;
+      }
+      const single = route.request().headers().accept?.includes("object");
+      await route.fulfill({ json: single ? row : [row] });
+    });
+    await page.route("**/rest/v1/rpc/clear_must_change_password", async route => {
+      await staleRead;
+      mustChange = false;
+      await route.fulfill({ json: null });
+    });
+
+    await page.goto("/");
+    await page.getByLabel("Nova senha", { exact: true }).fill("senha-de-teste");
+    await page.getByLabel("Confirmar nova senha").fill("senha-de-teste");
+    await page.getByRole("button", { name: "Confirmar e Acessar" }).click();
+    await expect(page.getByText("Senha atualizada com sucesso!", { exact: false })).toBeVisible();
+    releaseStale();
+    await expect(page.getByRole("button", { name: "CRM Candidaturas" })).toBeVisible();
+    expect(accessReads).toBe(3);
+  });
+
   test("3. Usuário comum inicia zerado, sem abas restritas, com saldo IA e gate de perfil mínimo", async ({
     page,
   }) => {
@@ -221,6 +262,57 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     await expect(
       page.getByRole("button", { name: "Analisar Vaga e Calcular Match" })
     ).toBeDisabled();
+  });
+
+  test("entrega o primeiro resultado com saldo da Edge sem reler acesso", async ({ page }) => {
+    await setupAuthSession(page, {
+      userId: "user-ai",
+      email: "teste@example.invalid",
+      role: "user",
+      isActive: true,
+      mustChangePassword: false,
+      masterFacts: [
+        { type: "personal_info", data: {
+          summary: "Desenvolvimento de sistemas",
+          personalInfo: {
+            fullName: "Pessoa Teste", targetRoleOrTags: "Dev", city: "Brasília",
+            phone: "6100000000", email: "teste@example.invalid",
+          },
+        } },
+        { type: "experience", data: { id: "exp-1", company: "Teste", role: "Dev", period: "2024", activities: ["Desenvolvimento de sistemas"] } },
+        { type: "education", data: { id: "edu-1", degree: "TI", institution: "Escola", status: "Concluído" } },
+      ],
+    });
+    let accessRequests = 0;
+    page.on("request", request => {
+      if (/\/rest\/v1\/(profiles|user_roles|ai_daily_usage)\?/.test(request.url())) accessRequests++;
+    });
+    const date = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(new Date());
+    await page.route("**/functions/v1/analyze-job", async route => {
+      const body = route.request().postDataJSON();
+      expect(body.requestId).toMatch(/^[a-f0-9-]{36}$/i);
+      await route.fulfill({
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Expose-Headers": "x-ai-quota",
+          "x-ai-quota": `${date},1,10,9`,
+        },
+        json: {
+          jobTitle: "Dev", technicalRequirements: [], softSkills: [], atsKeywords: [],
+          desiredCertifications: [], differentials: [], matchedFacts: [], gaps: [],
+          matchScores: { overall: 75, technical: 70, behavioral: 80 },
+          recommendedHighlight: "Desenvolvimento",
+        },
+      });
+    });
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Analisar Vaga com IA" }).click();
+    await page.getByPlaceholder(/Cole aqui os requisitos/).fill("Vaga de desenvolvimento");
+    await page.getByRole("button", { name: "Analisar Vaga e Calcular Match" }).click();
+    await expect(page.getByRole("heading", { name: "Resultado do Match de Compatibilidade" })).toBeVisible();
+    await expect(page.getByText("IA Hoje: 1/10")).toBeVisible();
+    expect(accessRequests).toBe(3);
   });
 
   test("4. Edição no Perfil Mestre reflete dinamicamente no Visualizar Currículo", async ({
