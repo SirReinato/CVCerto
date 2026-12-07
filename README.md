@@ -22,6 +22,10 @@ Aplicação web (SPA/PWA) para gestão de currículo mestre ("Base da Verdade"),
    npm run dev
    ```
 
+## Currículo para desenvolvimento
+
+Em **Visualizar Currículo**, selecione **Dev** na barra da prévia ou **Dev · Projetos em destaque** no painel lateral. Os projetos do Perfil Mestre aparecem em cartões logo após o resumo profissional, antes das experiências. Cada cartão exibe o nome, as tecnologias, a descrição e o link cadastrado, quando houver. Use **Baixar PDF Oficial** para exportar o currículo em A4 com o layout selecionado.
+
 ## Radar Diário de Vagas IA (Exclusivo Supervisor)
 
 A aba **Portais de Vagas** inclui o módulo **Radar Diário de Vagas IA** (restrito ao papel `admin` / Supervisor), que consulta oportunidades recentes via Edge Function (`daily-ai-jobs-radar`), aplica filtro determinístico em PT-BR (Remoto Brasil e Presencial/Híbrido em Brasília-DF) e realiza triagem preliminar em lote único via Gemini contra a Base da Verdade do usuário, permitindo enviar a vaga para o **JobAnalyzer** ou salvá-la como **Rascunho** no **CRM Candidaturas**.

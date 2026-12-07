@@ -29,6 +29,7 @@ import { PDFDownloadLink } from "@react-pdf/renderer";
 import type { ResumeData } from "../../domain/entities/Resume";
 import type { AiQuotaStatus } from "../../domain/entities/UserAccess";
 import { ResumePDFTemplate, type ResumeTemplateType } from "../templates/ResumePDFTemplate";
+import { devColors, getVisibleDevResume } from "../templates/devResumeLayout";
 import { AtsTextFormatter } from "../../domain/services/AtsTextFormatter";
 import { useToast } from "../../context/ToastContext";
 import { ResumeDiffModal } from "./ResumeDiffModal";
@@ -70,6 +71,25 @@ export interface WorkspaceLayoutProps {
   onToggleSection: (sectionKey: string) => void;
   children: React.ReactNode;
 }
+
+const DevTemplateOptionStl = styled.button`
+  padding: 7px 10px;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  background: #f8fafc;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  cursor: pointer;
+  text-align: left;
+
+  &[aria-pressed="true"] {
+    font-weight: 700;
+    background: ${devColors.accent};
+    border-color: ${devColors.accent};
+    color: white;
+  }
+`;
 
 /* 1. Header Global Glassmorphism */
 const TopNav = styled.header`
@@ -422,7 +442,8 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
   const pdfFileName = `cv-${pdfSlug || "curriculo"}.pdf`;
-  const pdfCacheKey = `${template}-${JSON.stringify(activeResume)}`;
+  const pdfResume = template === "dev" ? getVisibleDevResume(activeResume, visibleSections) : activeResume;
+  const pdfCacheKey = `${template}-${JSON.stringify(pdfResume)}`;
 
   const handleCopyAtsText = async () => {
     const success = await AtsTextFormatter.copyAtsTextToClipboard(activeResume);
@@ -479,7 +500,7 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             <div style={{ display: "flex", gap: 2 }}>
               <PDFDownloadLink
                 key={pdfCacheKey}
-                document={<ResumePDFTemplate data={activeResume} template={template} />}
+                document={<ResumePDFTemplate data={pdfResume} template={template} />}
                 fileName={pdfFileName}
                 style={{ textDecoration: "none" }}
               >
@@ -870,6 +891,13 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
                   >
                     <span>📄</span> Clean Minimalista (Alto Parsing)
                   </button>
+                  <DevTemplateOptionStl
+                    type="button"
+                    aria-pressed={template === "dev"}
+                    onClick={() => onTemplateChange("dev")}
+                  >
+                    Dev · Projetos em destaque
+                  </DevTemplateOptionStl>
                 </div>
               </InspectorCard>
             )}

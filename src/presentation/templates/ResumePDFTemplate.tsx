@@ -7,6 +7,7 @@ import {
   Link,
   StyleSheet,
 } from "@react-pdf/renderer";
+import { DevResumePDF } from "./DevResumePDF";
 import type { ResumeData } from "../../domain/entities/Resume";
 
 // Cores e medidas extraídas com fidelidade geométrica extrema
@@ -248,7 +249,7 @@ const styles = StyleSheet.create({
   },
 });
 
-export type ResumeTemplateType = "geometric" | "moderno" | "minimalista";
+export type ResumeTemplateType = "geometric" | "moderno" | "minimalista" | "dev";
 
 interface ResumePDFTemplateProps {
   data: ResumeData;
@@ -279,6 +280,10 @@ export const ResumePDFTemplate: React.FC<ResumePDFTemplateProps> = ({
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+
+  if (template === "dev") {
+    return <DevResumePDF data={data} title={"cv-" + (pdfSlug || "curriculo")} />;
+  }
 
   return (
     <Document title={`cv-${pdfSlug || "curriculo"}`}>

@@ -272,6 +272,89 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     await expect(page.getByText("Curitiba, PR | (41) 99999-0000 | maria@teste.com")).toBeVisible();
   });
 
+  test("Layout Dev destaca projetos do Perfil Mestre e permite exportar o PDF", async ({ page }, testInfo) => {
+    await setupAuthSession(page, {
+      userId: "user-dev",
+      email: "dev@example.com",
+      role: "user",
+      isActive: true,
+      mustChangePassword: false,
+      masterFacts: [
+        {
+          type: "personal_info",
+          data: {
+            personalInfo: {
+              fullName: "Ana Silva",
+              targetRoleOrTags: "Desenvolvedora full-stack",
+              city: "Curitiba, PR",
+              phone: "41 99999-0000",
+              email: "dev@example.com",
+              github: "github.com/ana",
+            },
+            summary: "Desenvolvimento de aplicações web.",
+            languages: ["Inglês intermediário"],
+          },
+        },
+        ...Array.from({ length: 4 }, (_, index) => ({
+          type: "project",
+          data: {
+            id: "project-" + index,
+            name: "Projeto " + (index + 1),
+            stack: "React e TypeScript",
+            description: "Aplicação cadastrada no Perfil Mestre para acompanhar tarefas de equipe.",
+            link: index === 0 ? "github.com/ana/projeto" : undefined,
+          },
+        })),
+        {
+          type: "experience",
+          data: {
+            id: "experience",
+            company: "Empresa Exemplo",
+            role: "Desenvolvedora",
+            period: "2024 – Atual",
+            activities: Array.from({ length: 32 }, (_, index) =>
+              "Atividade " + (index + 1) + " em desenvolvimento de APIs e aplicações web."
+            ),
+          },
+        },
+        {
+          type: "education",
+          data: { id: "education", degree: "Ciência da Computação", institution: "Universidade Exemplo", status: "Concluído" },
+        },
+        {
+          type: "certification",
+          data: { id: "certification", name: "Certificação Exemplo", statusOrYear: "2025", category: "principal" },
+        },
+      ],
+    });
+
+    await page.goto("/");
+    const dev = page.getByRole("button", { name: "Dev", exact: true });
+    await dev.click();
+    await expect(page.getByRole("button", { name: "Dev · Projetos em destaque" })).toHaveAttribute("aria-pressed", "true");
+    const projects = page.getByRole("heading", { name: "PROJETOS EM DESTAQUE" });
+    await expect(projects).toBeVisible();
+    await expect(page.getByRole("link", { name: "GitHub", exact: true })).toHaveAttribute("href", "https://github.com/ana/projeto");
+    await expect(page.getByRole("heading", { name: "Projeto 4", exact: true })).toBeVisible();
+    await expect.poll(() => projects.evaluate((heading) => {
+      const summary = [...document.querySelectorAll("h2")].find((item) => item.textContent === "RESUMO PROFISSIONAL");
+      const experience = [...document.querySelectorAll("h2")].find((item) => item.textContent === "EXPERIÊNCIAS PROFISSIONAIS");
+      return Boolean(summary && experience &&
+        (summary.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (heading.compareDocumentPosition(experience) & Node.DOCUMENT_POSITION_FOLLOWING));
+    })).toBe(true);
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Baixar PDF Oficial" }).click();
+    const pdf = await download;
+    await pdf.saveAs(testInfo.outputPath("curriculo-dev.pdf"));
+    expect(await pdf.failure()).toBeNull();
+
+    await page.getByRole("button", { name: /Clássico Geométrico Oficial/ }).click();
+    await expect(projects).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "PROJETOS E PORTFÓLIO" })).toBeVisible();
+  });
+
   test("5. Supervisor visualiza Painel Supervisor e lista de usuários com consumo e vagas", async ({
     page,
   }) => {

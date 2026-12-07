@@ -135,7 +135,7 @@ O **CVCerto** é uma Single Page Application (SPA) e Progressive Web App (PWA) d
 | **Nomenclatura de Estilos** | **Sufixo `Stl` Obrigatório** | Todo styled-component novo ou refatorado DEVE terminar obrigatoriamente com o sufixo `Stl` (ex.: `ConteinerGeralStl`, `CardVagaStl`). *(Nota: componentes legados anteriores à adoção desta regra devem ser migrados progressivamente para o sufixo `Stl` sempre que forem alterados).* |
 | **Backend & Auth** | **Supabase** (`@supabase/supabase-js`) | Auth, PostgreSQL (RLS), Storage e Edge Functions (`supabase/functions/analyze-job`) |
 | **IA & Validação** | **Google Gemini API** + **Zod** | Análise de vagas, extração de habilidades e dossiê de entrevista com validação de schema |
-| **PDF & Visualização** | **@react-pdf/renderer** + **recharts** + **lucide-react** | Geração de currículo PDF (templates `geometric` e ATS), gráficos de métricas e ícones |
+| **PDF & Visualização** | **@react-pdf/renderer** + **recharts** + **lucide-react** | Geração de currículo PDF (layouts `geometric`, `moderno`, `minimalista` e `dev`), gráficos de métricas e ícones |
 | **Mapeamento de Arquitetura** | **graphify** | Dependência obrigatória para gerar o grafo estrutural do código (`graphify-out/`). |
 | **Orquestração Dev** | **concurrently** *(se aplicável)* | Caso serviços locais adicionais (ex.: Supabase CLI local / emuladores) sejam usados junto ao Vite, unificar sob `npm run dev`. |
 | **Testes Funcionais / E2E** | **Playwright** (`@playwright/test`) | Execução headless com reutilização dinâmica do Chromium global da máquina |
@@ -200,7 +200,8 @@ CVCerto/
 ├── 00-anything/               # Diretório OBRIGATÓRIO para drafts, specs, relatórios EGM e notas
 │   ├── 01 - setup agents e base 2026-11-26/ # Subpasta de isolamento da adequação inicial
 │   ├── 02 - pesquisa-diaria-vagas-ia 2026-11-26/ # Specs, revisões EGM e issues do Radar Diário IA
-│   └── 03 - rbac-supervisor-e-banco 2026-12-02/ # Specs, revisões EGM e relatórios do RBAC & Supervisor
+│   ├── 03 - rbac-supervisor-e-banco 2026-12-02/ # Specs, revisões EGM e relatórios do RBAC & Supervisor
+│   └── 04 - curriculo-dev 2026-12-07/ # Plano de implementação do layout Dev
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -258,8 +259,8 @@ CVCerto/
     │   ├── mail/              # OutlookGraphMailService.ts
     │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar, Supervisor)
     ├── presentation/          # Camada de Apresentação
-    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, etc.
-    │   └── templates/         # ResumePDFTemplate.tsx (@react-pdf/renderer)
+    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DevResumePreview, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, etc.
+    │   └── templates/         # ResumePDFTemplate.tsx, DevResumePDF.tsx e devResumeLayout.ts
     ├── rotas/                 # Roteamento declarativo
     │   ├── AppRoutes.tsx      # BrowserRouter com /login, / (protegida) e fallback *
     │   └── ProtectedRoute.tsx # Guarda de autenticação via Supabase Auth
@@ -337,6 +338,8 @@ main.tsx (PWA registerSW)
 3. **Estilização uniforme**: Novos componentes devem consumir `props.theme` via `ThemeProvider` e seguir estritamente o sufixo `Stl` sem imports de `.css` em `src/`.
 4. **Exportação Dupla (Visual + ATS)**: O sistema deve suportar visualização/exportação em PDF estilizado (`ResumePDFTemplate.tsx`) e texto limpo otimizado para leitores ATS (`AtsTextFormatter.ts`).
 
+5. **Layout Dev**: A prévia e o PDF A4 exibem os projetos do currículo ativo, derivado do Perfil Mestre, em até três cartões por linha entre o resumo e as experiências. Perfis sem projetos omitem a seção. Os dois seletores compartilham a escolha do layout e o PDF Dev respeita as seções visíveis na prévia.
+
 ---
 
 ## 9. Convenções de código e boas práticas
@@ -384,7 +387,7 @@ Como este projeto pode ser executado em diferentes computadores, sistemas operac
 | :--- | :--- |
 | **Sistema Operacional Detectado** | Windows 10/11 (PowerShell) |
 | **Variável `PLAYWRIGHT_BROWSERS_PATH`** | `C:\Users\renato.lima\AppData\Local\ms-playwright` |
-| **Componentes Validados no Ambiente** | `chromium-1248`, `chromium-1254`, `chromium-1255` (v159.0.8154.6), `chromium_headless_shell-1255`, `ffmpeg-1013`, `winldd-1007` |
+| **Componentes Validados no Ambiente** | `chromium-1248`, `chromium-1254`, `chromium-1255` (v159.0.8154.6), `chromium_headless_shell-1248`, `chromium_headless_shell-1254`, `chromium_headless_shell-1255`, `ffmpeg-1013`, `winldd-1007` |
 | **Reutilização Global Ativa** | Sim (não requer downloads adicionais no `node_modules`) |
 
 ### 2. Configuração (`playwright.config.ts`)
@@ -479,3 +482,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-02 | Agente IA | **SIR-271 (Fase 4 — RBAC, Gates & Painel do Supervisor):** Criação de `UserAccess.ts`, `SupervisorRepository.ts`, `ForcePasswordChangeGate.tsx`, `PendingApprovalGate.tsx`, `ProfileReadinessBanner.tsx` e `SupervisorPanel.tsx` (`*Stl`); remoção de `VITE_GEMINI_API_KEY`/PII de `AiJobAnalysisService.ts` e `AiSkillAnalysisService.ts`; evolução de `AuthContext.tsx` (fail-closed) e `ProtectedRoute.tsx`. |
 | 2026-12-02 | Agente IA | **SIR-272 (Fase 5 — Integração RBAC na UI):** Ocultação de `portals`/`email` e exibição de `supervisor` + badge `IA Hoje` + aviso de transparência em `WorkspaceLayout.tsx`; `fileName` e `key` reativos no PDF (`WorkspaceLayout.tsx` e `ApplicationsKanban.tsx`); integração de `ProfileReadinessBanner` e saldo em `JobAnalyzer.tsx` e `NewSkillView.tsx`; remoção de `MASTER_PROFILE` e propagação de erros em `Home.tsx`; aviso de validação pendente em `Login.tsx`. |
 | 2026-12-02 | Agente IA | **SIR-273 (Fase 6 — E2E RBAC/Supervisor, Docs & Graphify):** Atualização de `tests/e2e/radar.spec.ts` com mocks RBAC, criação de `tests/e2e/rbac-supervisor.spec.ts`, deduplicação de `vite.config.ts` (`dedupe`), limpeza de `.env.example`, atualização de `README.md`, `AGENTS.md` e `npm run graphify`. |
+| 2026-12-07 | Agente IA | Adição do layout Dev com projetos em cartões na prévia e no PDF A4, integração aos seletores, teste Playwright e atualização do README. |

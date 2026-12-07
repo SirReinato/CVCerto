@@ -3,6 +3,8 @@ import styled from "styled-components";
 import { ZoomIn, ZoomOut, Maximize2, RotateCcw, ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import type { ResumeData } from "../../domain/entities/Resume";
 import type { ResumeTemplateType } from "../templates/ResumePDFTemplate";
+import { getVisibleDevResume } from "../templates/devResumeLayout";
+import { DevResumePreview } from "./DevResumePreview";
 
 interface ResumeCanvasProps {
   data: ResumeData;
@@ -38,7 +40,10 @@ const CanvasViewport = styled.div`
   }
 `;
 
-const FloatingToolbar = styled.div`
+const FloatingToolbarStl = styled.div`
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
   position: sticky;
   top: 16px;
   z-index: 50;
@@ -109,8 +114,9 @@ const PageIndicator = styled.div`
   padding: 0 4px;
 `;
 
-const TemplateButtonGroup = styled.div`
+const TemplateButtonGroupStl = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   background: #f1f3f7;
   border-radius: 20px;
@@ -119,7 +125,7 @@ const TemplateButtonGroup = styled.div`
   margin-left: 6px;
 `;
 
-const TemplateOption = styled.button<{ $active: boolean }>`
+const TemplateOptionStl = styled.button<{ $active: boolean }>`
   border: none;
   background: ${(props) => (props.$active ? "#ffffff" : "transparent")};
   color: ${(props) => (props.$active ? "#0f172a" : "#64748b")};
@@ -471,7 +477,7 @@ const ProjectItem = styled.div`
 
 export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
   data,
-  template = "geometric",
+  template,
   onTemplateChange,
   visibleSections = {
     summary: true,
@@ -483,8 +489,8 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
     languages: true,
   },
 }) => {
-  const [internalTemplate, setInternalTemplate] = useState<ResumeTemplateType>(template);
-  const currentTemplate = template || internalTemplate;
+  const [internalTemplate, setInternalTemplate] = useState<ResumeTemplateType>("geometric");
+  const currentTemplate = template ?? internalTemplate;
 
   const handleSelectTemplate = (t: ResumeTemplateType) => {
     setInternalTemplate(t);
@@ -499,10 +505,11 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
   const handleResetZoom = () => setScale(0.92);
   const handleFitScreen = () => setScale(0.75);
 
-  // Divide as seções entre Página 1 e Página 2 com precisão para replicar o corte exato do PDF A4
+  const isDev = currentTemplate === "dev";
+
   return (
     <CanvasViewport>
-      <FloatingToolbar>
+      <FloatingToolbarStl>
         <ToolButton onClick={handleZoomOut} title="Diminuir Zoom (-10%)">
           <ZoomOut size={15} />
         </ToolButton>
@@ -518,58 +525,77 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
           <Maximize2 size={14} />
         </ToolButton>
 
+        {!isDev && (
+          <>
+            <Divider />
+
+            <ToolButton
+              disabled={activePageIndex === 1}
+              onClick={() => setActivePageIndex(1)}
+              title="Página Anterior"
+            >
+              <ChevronLeft size={16} />
+            </ToolButton>
+            <PageIndicator>
+              <FileText size={14} />
+              <span>Folhas A4: 1 & 2</span>
+            </PageIndicator>
+            <ToolButton
+              disabled={activePageIndex === 2}
+              onClick={() => setActivePageIndex(2)}
+              title="Próxima Página"
+            >
+              <ChevronRight size={16} />
+            </ToolButton>
+
+          </>
+        )}
+
         <Divider />
 
-        <ToolButton
-          disabled={activePageIndex === 1}
-          onClick={() => setActivePageIndex(1)}
-          title="Página Anterior"
-        >
-          <ChevronLeft size={16} />
-        </ToolButton>
-        <PageIndicator>
-          <FileText size={14} />
-          <span>Folhas A4: 1 & 2</span>
-        </PageIndicator>
-        <ToolButton
-          disabled={activePageIndex === 2}
-          onClick={() => setActivePageIndex(2)}
-          title="Próxima Página"
-        >
-          <ChevronRight size={16} />
-        </ToolButton>
-
-        <Divider />
-
-        <TemplateButtonGroup>
-          <TemplateOption
+        <TemplateButtonGroupStl>
+          <TemplateOptionStl
             type="button"
             $active={currentTemplate === "geometric"}
             onClick={() => handleSelectTemplate("geometric")}
             title="Design Geométrico Oficial (Padrão Clássico Corporativo)"
           >
             ⬛ Clássico
-          </TemplateOption>
-          <TemplateOption
+          </TemplateOptionStl>
+          <TemplateOptionStl
             type="button"
             $active={currentTemplate === "moderno"}
             onClick={() => handleSelectTemplate("moderno")}
             title="Design Modern Tech (Navy Blue ATS)"
           >
             🔷 Modern Tech
-          </TemplateOption>
-          <TemplateOption
+          </TemplateOptionStl>
+          <TemplateOptionStl
             type="button"
             $active={currentTemplate === "minimalista"}
             onClick={() => handleSelectTemplate("minimalista")}
             title="Design Clean ATS (Minimalista Puro de Alto Parsing)"
           >
             📄 Minimalista
-          </TemplateOption>
-        </TemplateButtonGroup>
-      </FloatingToolbar>
+          </TemplateOptionStl>
+          <TemplateOptionStl
+            type="button"
+            $active={isDev}
+            aria-pressed={isDev}
+            onClick={() => handleSelectTemplate("dev")}
+            title="Dev com projetos em destaque"
+          >
+            Dev
+          </TemplateOptionStl>
+        </TemplateButtonGroupStl>
+      </FloatingToolbarStl>
 
-      <SheetsStack $scale={scale}>
+      {isDev ? (
+        <SheetsStack $scale={scale}>
+          <DevResumePreview data={getVisibleDevResume(data, visibleSections)} />
+        </SheetsStack>
+      ) : (
+        <SheetsStack $scale={scale}>
         {/* PÁGINA 1 */}
         <PageSheet id="resume-page-1">
           <PageBadge>Página 1 de 2 • Padrão A4 Oficial</PageBadge>
@@ -849,7 +875,8 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
             </div>
           )}
         </PageSheet>
-      </SheetsStack>
+        </SheetsStack>
+      )}
     </CanvasViewport>
   );
 };
