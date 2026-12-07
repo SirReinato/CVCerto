@@ -284,7 +284,7 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
           type: "personal_info",
           data: {
             personalInfo: {
-              fullName: "Ana Silva",
+              fullName: "A N A  S I L V A",
               targetRoleOrTags: "Desenvolvedora full-stack",
               city: "Curitiba, PR",
               phone: "41 99999-0000",
@@ -331,6 +331,7 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     await page.goto("/");
     const dev = page.getByRole("button", { name: "Dev", exact: true });
     await dev.click();
+    await expect(page.getByRole("heading", { name: /^Ana Silva$/i })).toBeVisible();
     await expect(page.getByRole("button", { name: "Dev · Projetos em destaque" })).toHaveAttribute("aria-pressed", "true");
     const projects = page.getByRole("heading", { name: "PROJETOS EM DESTAQUE" });
     await expect(projects).toBeVisible();

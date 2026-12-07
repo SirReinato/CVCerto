@@ -338,7 +338,7 @@ main.tsx (PWA registerSW)
 3. **Estilização uniforme**: Novos componentes devem consumir `props.theme` via `ThemeProvider` e seguir estritamente o sufixo `Stl` sem imports de `.css` em `src/`.
 4. **Exportação Dupla (Visual + ATS)**: O sistema deve suportar visualização/exportação em PDF estilizado (`ResumePDFTemplate.tsx`) e texto limpo otimizado para leitores ATS (`AtsTextFormatter.ts`).
 
-5. **Layout Dev**: A prévia e o PDF A4 exibem os projetos do currículo ativo, derivado do Perfil Mestre, em até três cartões por linha entre o resumo e as experiências. Perfis sem projetos omitem a seção. Os dois seletores compartilham a escolha do layout e o PDF Dev respeita as seções visíveis na prévia.
+5. **Layout Dev**: A prévia e o PDF A4 exibem os projetos do currículo ativo, derivado do Perfil Mestre, em até três cartões por linha entre o resumo e as experiências. Perfis sem projetos omitem a seção. Os dois seletores compartilham a escolha do layout e o PDF Dev respeita as seções visíveis na prévia. A prévia e o PDF compactam nomes no formato legado (letras separadas por um espaço e palavras por dois) somente no cabeçalho do layout Dev.
 
 ---
 
@@ -483,3 +483,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-02 | Agente IA | **SIR-272 (Fase 5 — Integração RBAC na UI):** Ocultação de `portals`/`email` e exibição de `supervisor` + badge `IA Hoje` + aviso de transparência em `WorkspaceLayout.tsx`; `fileName` e `key` reativos no PDF (`WorkspaceLayout.tsx` e `ApplicationsKanban.tsx`); integração de `ProfileReadinessBanner` e saldo em `JobAnalyzer.tsx` e `NewSkillView.tsx`; remoção de `MASTER_PROFILE` e propagação de erros em `Home.tsx`; aviso de validação pendente em `Login.tsx`. |
 | 2026-12-02 | Agente IA | **SIR-273 (Fase 6 — E2E RBAC/Supervisor, Docs & Graphify):** Atualização de `tests/e2e/radar.spec.ts` com mocks RBAC, criação de `tests/e2e/rbac-supervisor.spec.ts`, deduplicação de `vite.config.ts` (`dedupe`), limpeza de `.env.example`, atualização de `README.md`, `AGENTS.md` e `npm run graphify`. |
 | 2026-12-07 | Agente IA | Adição do layout Dev com projetos em cartões na prévia e no PDF A4, integração aos seletores, teste Playwright e atualização do README. |
+| 2026-12-07 | Agente IA | Ajuste do espaçamento de nomes no formato legado no cabeçalho da prévia e do PDF Dev, com regressão Playwright. |

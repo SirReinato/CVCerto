@@ -1,6 +1,6 @@
 import styled from "styled-components";
 import type { ResumeData } from "../../domain/entities/Resume";
-import { devColors as colors, devContacts, devProjectLink } from "../templates/devResumeLayout";
+import { devColors as colors, devContacts, devProjectLink, formatDevName } from "../templates/devResumeLayout";
 
 const SheetStl = styled.article`
   width: 794px;
@@ -125,7 +125,7 @@ export function DevResumePreview({ data }: { data: ResumeData }) {
   return (
     <SheetStl aria-label="Currículo Dev">
       <header>
-        <h1>{personalInfo.fullName}</h1>
+        <h1>{formatDevName(personalInfo.fullName)}</h1>
         <RoleStl>{personalInfo.targetRoleOrTags}</RoleStl>
         <ContactsStl>
           {devContacts(personalInfo).map(({ label, href }, index) =>

@@ -24,7 +24,7 @@ Aplicação web (SPA/PWA) para gestão de currículo mestre ("Base da Verdade"),
 
 ## Currículo para desenvolvimento
 
-Em **Visualizar Currículo**, selecione **Dev** na barra da prévia ou **Dev · Projetos em destaque** no painel lateral. Os projetos do Perfil Mestre aparecem em cartões logo após o resumo profissional, antes das experiências. Cada cartão exibe o nome, as tecnologias, a descrição e o link cadastrado, quando houver. Use **Baixar PDF Oficial** para exportar o currículo em A4 com o layout selecionado.
+Em **Visualizar Currículo**, selecione **Dev** na barra da prévia ou **Dev · Projetos em destaque** no painel lateral. Os projetos do Perfil Mestre aparecem em cartões logo após o resumo profissional, antes das experiências. Cada cartão exibe o nome, as tecnologias, a descrição e o link cadastrado, quando houver. Use **Baixar PDF Oficial** para exportar o currículo em A4 com o layout selecionado. No layout Dev, nomes cadastrados no formato legado com letras espaçadas aparecem com espaçamento convencional entre palavras.
 
 ## Radar Diário de Vagas IA (Exclusivo Supervisor)
 

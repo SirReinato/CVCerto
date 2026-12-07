@@ -1,6 +1,6 @@
 import { Document, Link, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import type { ResumeData } from "../../domain/entities/Resume";
-import { devColors as colors, devContacts, devProjectLink } from "./devResumeLayout";
+import { devColors as colors, devContacts, devProjectLink, formatDevName } from "./devResumeLayout";
 
 const styles = StyleSheet.create({
   page: {
@@ -70,7 +70,7 @@ export function DevResumePDF({ data, title }: { data: ResumeData; title: string 
     <Document title={title}>
       <Page size="A4" style={styles.page}>
         <View style={styles.header} wrap={false}>
-          <Text style={styles.name}>{personalInfo.fullName.toUpperCase()}</Text>
+          <Text style={styles.name}>{formatDevName(personalInfo.fullName).toUpperCase()}</Text>
           <Text style={styles.role}>{personalInfo.targetRoleOrTags.toUpperCase()}</Text>
           <View style={styles.contacts}>
             {devContacts(personalInfo).map(({ label, href }, index) =>
