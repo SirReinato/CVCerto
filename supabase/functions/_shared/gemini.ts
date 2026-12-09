@@ -1,4 +1,8 @@
-const models = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
+const models: Array<{ name: string; thinkingBudget?: number }> = [
+  { name: "gemini-3.5-flash", thinkingBudget: 0 },
+  { name: "gemini-3.5-flash-lite" },
+  { name: "gemini-flash-lite-latest" },
+];
 
 type Schema<T> = {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
@@ -17,14 +21,18 @@ export async function generateWithGemini<T>({
   attemptMs?: number;
 }) {
   const deadline = performance.now() + totalMs;
-  const body = JSON.stringify({
-    contents: [{ parts }],
-    generationConfig: { responseMimeType: "application/json", temperature: 0.2 },
-  });
 
-  for (const model of models) {
+  for (const { name: model, thinkingBudget } of models) {
     const remaining = Math.floor(deadline - performance.now());
     if (remaining <= 0) break;
+    const body = JSON.stringify({
+      contents: [{ parts }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 0.2,
+        ...(thinkingBudget !== undefined && { thinkingConfig: { thinkingBudget } }),
+      },
+    });
     try {
       const attempt = await measure("gemini", async () => {
         const response = await fetcher(

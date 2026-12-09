@@ -220,7 +220,7 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
     const parts = [{ text: prompt + (mode === "dossier" ? dossierFormat : analysisFormat) }];
     const generation = mode === "dossier"
       ? await generateWithGemini({
-        key: GEMINI_API_KEY, parts, measure: timing.measure, totalMs: 44000, attemptMs: 28000,
+        key: GEMINI_API_KEY, parts, measure: timing.measure, totalMs: 55000, attemptMs: 38000,
         schema: z.object({ interviewDossier: FullInterviewDossierSchema }),
       })
       : await generateWithGemini({
