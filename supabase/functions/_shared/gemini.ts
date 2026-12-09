@@ -1,4 +1,4 @@
-const models = ["gemini-2.5-flash", "gemini-flash-lite-latest"];
+const models = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-lite-latest"];
 
 type Schema<T> = {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
@@ -37,6 +37,7 @@ export async function generateWithGemini<T>({
           }
         );
         if (!response.ok) {
+          console.warn(JSON.stringify({ event: "gemini_http_error", model, status: response.status }));
           return { retry: [404, 408, 429].includes(response.status) || response.status >= 500 };
         }
         const output = await response.json();
@@ -44,11 +45,20 @@ export async function generateWithGemini<T>({
           ?.filter((part: { thought?: boolean }) => !part.thought)
           .map((part: { text?: string }) => part.text ?? "").join("") ?? "";
         const result = schema.safeParse(JSON.parse(text.trim().replace(/^```(?:json)?\s*|```$/gi, "")));
-        return result.success ? { data: result.data } : { retry: true };
+        if (!result.success) {
+          console.warn(JSON.stringify({ event: "gemini_schema_error", model }));
+          return { retry: true };
+        }
+        return { data: result.data };
       });
       if ("data" in attempt && attempt.data !== undefined) return { data: attempt.data, model };
       if (!attempt.retry) break;
-    } catch {
+    } catch (error) {
+      console.warn(JSON.stringify({
+        event: "gemini_attempt_error",
+        model,
+        message: error instanceof Error ? error.message : String(error),
+      }));
       // Transporte, timeout e corpo inválido podem ser recuperados pelo fallback.
     }
   }
