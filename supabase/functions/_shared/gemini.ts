@@ -1,5 +1,6 @@
 const models: Array<{ name: string; thinkingBudget?: number }> = [
   { name: "gemini-3.5-flash", thinkingBudget: 0 },
+  { name: "gemini-3.1-flash-lite" },
   { name: "gemini-3.5-flash-lite" },
   { name: "gemini-flash-lite-latest" },
 ];
@@ -10,7 +11,7 @@ type Schema<T> = {
 
 export async function generateWithGemini<T>({
   key, parts, schema, measure, fetcher = fetch,
-  totalMs = 24000, attemptMs = 14000,
+  totalMs = 45000, attemptMs = 25000,
 }: {
   key: string;
   parts: Array<Record<string, unknown>>;
