@@ -6,9 +6,9 @@ interface MasterFactRow {
 }
 
 const careerTracks = [
-  { id: "development", title: /\b(desenvolvedor[a]?|developer|front end|frontend|full stack|fullstack|programador[a]?|engenheir[oa] de software)\b/ },
-  { id: "cloud", title: /\b(cloud|nuvem|azure|devops|sre)\b/ },
-  { id: "support", title: /\b(suporte|help desk|helpdesk|service desk|infraestrutura|microsoft 365|active directory)\b/ },
+  { id: "development", label: "Desenvolvimento júnior/pleno, front-end e full-stack", title: /\b(desenvolvedor[a]?|developer|front end|frontend|full stack|fullstack|programador[a]?|engenheir[oa] de software)\b/ },
+  { id: "cloud", label: "Azure e cloud, incluindo funções operacionais e de suporte", title: /\b(cloud|nuvem|azure|devops|sre)\b/ },
+  { id: "support", label: "Suporte técnico, infraestrutura, Microsoft 365 e Active Directory", title: /\b(suporte|help desk|helpdesk|service desk|infraestrutura|microsoft 365|active directory)\b/ },
 ] as const;
 
 function getTrack(title: string) {
@@ -61,10 +61,10 @@ export function buildRadarSearch(rows: MasterFactRow[]) {
     { keywords: "desenvolvedor full stack", remote: true },
     { keywords: "desenvolvedor", where: "Brasília" },
     { keywords: cloud, remote: true },
+    { keywords: "cloud", remote: true },
     { keywords: "cloud", where: "Brasília" },
     { keywords: cloud, where: "Brasília" },
     { keywords: "analista suporte", remote: true },
-    { keywords: "microsoft 365", remote: true },
     { keywords: "suporte", where: "Brasília" },
   ] : terms.slice(0, 3).map((term) => ({ keywords: term.split(" ").slice(0, 8).join(" ") }));
   const searches = [...new Map(searchFilters.map((search) => [JSON.stringify(search), search])).values()];
@@ -84,9 +84,12 @@ export function buildRadarSearch(rows: MasterFactRow[]) {
     if (!hasTechSignal) return [...jobs].sort(compare).slice(0, limit);
     const buckets = new Map(careerTracks.map(({ id }) => [id, [] as Job[]]));
     for (const job of jobs) {
-      const track = getTrack(job.title);
+      const title = normalizeText(job.title);
+      const baseTrack = getTrack(title);
+      const track = baseTrack === "support" && /\b(azure|cloud|nuvem)\b/.test(normalizeText(job.summarySnippet))
+        ? "cloud" : baseTrack;
       if (!track) continue;
-      if (track === "development" && /\b(senior|sr|tech lead|principal|staff|especialista)\b/.test(normalizeText(job.title))) continue;
+      if (track !== "support" && /\b(senior|sr|lead|principal|staff|especialista|arquitet[oa])\b/.test(title)) continue;
       buckets.get(track)?.push(job);
     }
     const perTrack = Math.floor(limit / careerTracks.length);
@@ -96,5 +99,6 @@ export function buildRadarSearch(rows: MasterFactRow[]) {
     return [...guaranteed, ...remaining].slice(0, limit);
   }
 
-  return { queries, searches, facts, targets: targets.filter(Boolean), selectBatch };
+  const requestedTracks = hasTechSignal ? careerTracks.map(({ label }) => label) : [];
+  return { queries, searches, facts, targets: targets.filter(Boolean), requestedTracks, selectBatch };
 }

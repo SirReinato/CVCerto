@@ -42,6 +42,7 @@ test("reserva espaço para desenvolvimento, cloud e suporte", () => {
   expect(search.queries).toEqual(expect.arrayContaining([
     expect.stringMatching(/react/), expect.stringMatching(/azure/), expect.stringMatching(/suporte/),
   ]));
+  expect(search.requestedTracks).toHaveLength(3);
   const sample = [
     ...Array.from({ length: 8 }, (_, index) => ({ title: `Analista de Suporte ${index}`, summarySnippet: "Microsoft 365" })),
     { title: "Pessoa Desenvolvedora Front-end Júnior", summarySnippet: "React" },

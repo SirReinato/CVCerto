@@ -492,7 +492,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | ----- | ----- | ----- |
 | 2026-12-10 | Codex | Registrada análise de personalização do Radar e canais de candidatura em 00-anything/08, com critérios de avaliação e roteiro de implementação. |
 | 2026-12-10 | Codex | Personalizada a busca e seleção do Radar pelo Perfil Mestre. Substituído o envio simulado por Microsoft Graph com OAuth delegado, PDF real e confirmação após HTTP 202. |
-| 2026-12-10 | Codex | Ampliado o Radar para desenvolvimento júnior e pleno, cloud e suporte. Corrigidos o filtro remoto e a identificação de Brasília nos anúncios novos e armazenados. |
+| 2026-12-10 | Codex | Ampliado o Radar para desenvolvimento júnior e pleno, cloud e suporte. Gemini avalia as três frentes como objetivos válidos. Corrigidos o filtro remoto e a identificação de Brasília nos anúncios novos e armazenados. |
 | 2026-12-03 | Codex | Registrados o deploy das três Edge Functions e o benchmark em produção com frequência comparável à linha de base. |
 | 2026-12-03 | Codex | Implementadas cinco etapas de desempenho. Telemetria de IA, tentativas com prazo, dossiê e PDF sob demanda, histórico paginado, saldo autoritativo e reaproveitamento do Radar concluído. Contratos da IA usam Zod 4.6.6 no frontend e na Edge. |
 | 2026-12-03 | Codex | Registrado diagnóstico de desempenho em 00-anything/04 com medições do Kanban, análise do caminho de IA e propostas priorizadas. Atualizada a detecção local de Chromium. |
