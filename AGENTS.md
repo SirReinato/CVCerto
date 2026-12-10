@@ -204,7 +204,8 @@ CVCerto/
 │   ├── 04 - diagnostico-desempenho 2026-12-03/ # Diagnóstico dos cliques e IA, benchmark local e propostas
 │   ├── 05 - melhorias-desempenho 2026-12-03/ # Validação, comparação local e resumo de telemetria
 │   ├── 06 - validacao-producao-ia 2026-12-03/ # Deploy das funções e comparação de p95 em produção
-│   └── 07 - curriculo-dev 2026-12-07/ # Plano de implementação do layout Dev
+│   ├── 07 - curriculo-dev 2026-12-07/ # Plano de implementação do layout Dev
+│   └── 08 - radar e candidatura 2026-12-10/ # Diagnóstico do Radar e viabilidade de candidatura direta
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -480,6 +481,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-10 | Codex | Registrada análise de personalização do Radar e canais de candidatura em 00-anything/08, com critérios de avaliação e roteiro de implementação. |
 | 2026-12-03 | Codex | Registrados o deploy das três Edge Functions e o benchmark em produção com frequência comparável à linha de base. |
 | 2026-12-03 | Codex | Implementadas cinco etapas de desempenho. Telemetria de IA, tentativas com prazo, dossiê e PDF sob demanda, histórico paginado, saldo autoritativo e reaproveitamento do Radar concluído. Contratos da IA usam Zod 4.6.6 no frontend e na Edge. |
 | 2026-12-03 | Codex | Registrado diagnóstico de desempenho em 00-anything/04 com medições do Kanban, análise do caminho de IA e propostas priorizadas. Atualizada a detecção local de Chromium. |
