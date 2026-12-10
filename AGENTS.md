@@ -500,6 +500,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-10 | Codex | Ampliado o Radar para desenvolvimento júnior e pleno, cloud e suporte. Gemini avalia as três frentes como objetivos válidos. Corrigidos o filtro remoto e a identificação de Brasília nos anúncios novos e armazenados. |
 | 2026-12-10 | Codex | Direcionada a frente Azure/cloud para funções de entrada e suporte com janela de 30 dias. Adicionadas buscas sobre serviços próximos ao AI-200 sem promover o interesse em estudo a evidência profissional. |
 | 2026-12-10 | Codex | Integradas as APIs públicas Himalayas e Jobicy às três frentes do Radar, com elegibilidade no Brasil, identificação da fonte e expiração. |
+| 2026-12-10 | Codex | Validada a cardinalidade da triagem de vagas dentro das tentativas do Gemini usando identificadores numéricos. Acrescentada telemetria de contagem por fonte. |
 | 2026-12-03 | Codex | Registrados o deploy das três Edge Functions e o benchmark em produção com frequência comparável à linha de base. |
 | 2026-12-03 | Codex | Implementadas cinco etapas de desempenho. Telemetria de IA, tentativas com prazo, dossiê e PDF sob demanda, histórico paginado, saldo autoritativo e reaproveitamento do Radar concluído. Contratos da IA usam Zod 4.6.6 no frontend e na Edge. |
 | 2026-12-03 | Codex | Registrado diagnóstico de desempenho em 00-anything/04 com medições do Kanban, análise do caminho de IA e propostas priorizadas. Atualizada a detecção local de Chromium. |
