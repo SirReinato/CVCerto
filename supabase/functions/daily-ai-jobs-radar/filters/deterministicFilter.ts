@@ -228,11 +228,14 @@ export async function filterAndDeduplicateCandidates(
   candidates: NormalizedCandidateJob[]
 ): Promise<FilteredCandidateJob[]> {
   const seenFingerprints = new Set<string>();
+  const seenUrls = new Set<string>();
   const filtered: FilteredCandidateJob[] = [];
 
   for (const job of candidates) {
     if (!isSafeHttpUrl(job.sourceUrl)) continue;
-    if (!isPortugueseJob(job.title, job.summarySnippet)) continue;
+    const internationalSource = job.source === "himalayas" || job.source === "jobicy";
+    if (!internationalSource && !isPortugueseJob(job.title, job.summarySnippet)) continue;
+    if (job.expiresAt && Date.parse(job.expiresAt) <= Date.now()) continue;
 
     const eligibility = getRadarWorkLocation(job.locationRaw, job.title, job.summarySnippet);
     if (!eligibility) continue;
@@ -244,8 +247,10 @@ export async function filterAndDeduplicateCandidates(
       eligibility.workModel
     );
 
-    if (seenFingerprints.has(fingerprint)) continue;
+    const url = normalizeUrl(job.sourceUrl);
+    if (seenFingerprints.has(fingerprint) || seenUrls.has(url)) continue;
     seenFingerprints.add(fingerprint);
+    seenUrls.add(url);
 
     filtered.push({
       ...job,

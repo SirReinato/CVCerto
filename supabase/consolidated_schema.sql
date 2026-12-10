@@ -278,6 +278,7 @@ create table if not exists public.daily_job_radar_items (
   summary_snippet text not null,
   source_url text not null,
   published_at timestamptz,
+  expires_at timestamptz,
   direct_fit_score int not null check (direct_fit_score between 0 and 100),
   adaptability_score int not null check (adaptability_score between 0 and 100),
   fit_category text not null check (fit_category in ('aderente', 'adaptavel', 'baixa_aderencia')),

@@ -27,7 +27,9 @@ import { useToast } from "../../context/ToastContext";
 import { getRadarWorkLocation } from "../../../supabase/functions/daily-ai-jobs-radar/filters/deterministicFilter";
 
 function eligibleRadarItems(items: DailyRadarItem[]): DailyRadarItem[] {
+  const now = Date.now();
   return items.flatMap((item) => {
+    if (item.expires_at && Date.parse(item.expires_at) <= now) return [];
     const eligibility = getRadarWorkLocation(item.location_raw, item.title, item.summary_snippet);
     if (!eligibility) return [];
     return [{ ...item, work_model: eligibility.workModel, is_brasilia_df: eligibility.isBrasiliaDf }];
@@ -568,7 +570,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
         <RadarTitleGroupStl>
           <h3>
             <Sparkles size={19} color="#0284c7" />
-            Radar Diário de Vagas IA (PT-BR · Remoto ou Brasília-DF)
+            Radar Diário de Vagas IA (Remoto ou Brasília-DF)
           </h3>
           <p>
             Vagas de desenvolvimento júnior e pleno, Azure e cloud, suporte e infraestrutura.
@@ -741,6 +743,11 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
                         <strong>{item.company_name}</strong>
                         <span>•</span>
                         <span>{item.location_raw}</span>
+                        {item.source === "himalayas" && (
+                          <a href="https://himalayas.app/" target="_blank" rel="noreferrer">Himalayas</a>
+                        )}
+                        {item.source === "jobicy" && <span>Jobicy</span>}
+                        {item.source === "adzuna_br" && <span>Adzuna</span>}
                       </div>
                     </CardTopStl>
 
@@ -778,7 +785,8 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
                         $variant="outline"
                         onClick={() => handleOpenExternal(item)}
                       >
-                        <ExternalLink size={13} /> Abrir Vaga
+                        <ExternalLink size={13} />
+                        {item.source === "himalayas" ? "Abrir candidatura" : "Abrir Vaga"}
                       </ActionButtonStl>
                       <ActionButtonStl
                         type="button"

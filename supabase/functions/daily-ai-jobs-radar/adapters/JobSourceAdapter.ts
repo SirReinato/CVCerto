@@ -16,6 +16,8 @@ export interface NormalizedCandidateJob {
   summarySnippet: string;
   sourceUrl: string;
   publishedAt: string | null;
+  expiresAt?: string;
+  seniority?: "junior" | "mid";
 }
 
 export interface JobFetchOptions {

@@ -34,7 +34,7 @@ interface RadarMockState {
   createdApplications: Array<Record<string, unknown>>;
 }
 
-async function setupAuthenticatedRadarMocks(page: Page): Promise<RadarMockState> {
+async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Promise<RadarMockState> {
   const storageKey = resolveSupabaseStorageKey();
   const todaySaoPaulo = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
@@ -131,6 +131,17 @@ async function setupAuthenticatedRadarMocks(page: Page): Promise<RadarMockState>
   ];
 
   const applications: Array<Record<string, unknown>> = [];
+  if (sourceItems) {
+    Object.assign(radarItems[0], {
+      source: "himalayas",
+      source_url: "https://careers.example.com/azure?utm_source=api",
+      expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    Object.assign(radarItems[1], {
+      source: "jobicy",
+      expires_at: new Date(Date.now() - 3_600_000).toISOString(),
+    });
+  }
   const companies: Array<Record<string, unknown>> = [];
   const jobs: Array<Record<string, unknown>> = [];
   const state: RadarMockState = {
@@ -419,6 +430,16 @@ test.describe("Radar Diário de Vagas IA", () => {
     await portals.click();
     await expect(page.getByTestId("radar-card-item-1")).toBeVisible();
     expect(invocations).toBe(0);
+  });
+
+  test("exibe origem e omite vaga expirada, mesmo no resultado diário em cache", async ({ page }) => {
+    await setupAuthenticatedRadarMocks(page, true);
+    await page.goto("/");
+    await page.getByRole("button", { name: /Portais de Vagas/i }).click();
+    const card = page.getByTestId("radar-card-item-1");
+    await expect(card.getByRole("link", { name: "Himalayas" })).toHaveAttribute("href", "https://himalayas.app/");
+    await expect(card.getByRole("button", { name: "Abrir candidatura" })).toBeVisible();
+    await expect(page.getByTestId("radar-card-item-2")).toHaveCount(0);
   });
 
   test("permite nova tentativa após falha registrada no dia", async ({ page }) => {

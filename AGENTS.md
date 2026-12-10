@@ -206,7 +206,8 @@ CVCerto/
 │   ├── 05 - melhorias-desempenho 2026-12-03/ # Validação, comparação local e resumo de telemetria
 │   ├── 06 - validacao-producao-ia 2026-12-03/ # Deploy das funções e comparação de p95 em produção
 │   ├── 07 - curriculo-dev 2026-12-07/ # Plano de implementação do layout Dev
-│   └── 08 - radar e candidatura 2026-12-10/ # Diagnóstico do Radar e viabilidade de candidatura direta
+│   ├── 08 - radar e candidatura 2026-12-10/ # Diagnóstico do Radar e viabilidade de candidatura direta
+│   └── 09 - fontes-remotas-radar 2026-12-10/ # Plano de integração das fontes públicas
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -231,7 +232,8 @@ CVCerto/
 │   │   ├── 001_initial_schema.sql
 │   │   ├── 002_storage_setup.sql
 │   │   ├── 003_daily_job_radar.sql
-│   │   └── 004_rbac_supervisor_quotas.sql
+│   │   ├── 004_rbac_supervisor_quotas.sql
+│   │   └── 005_daily_job_radar_source_expiry.sql # Validade das vagas externas
 │   └── functions/
 │       ├── _shared/
 │       │   ├── auth.ts        # Autorização, cota e cabeçalho de saldo
@@ -249,6 +251,7 @@ CVCerto/
 │       │   ├── index.ts
 │       │   ├── radarSearch.ts  # Enquadramento profissional, consultas e ordenação pré-Gemini
 │       │   ├── adapters/JobSourceAdapter.ts
+│       │   ├── adapters/RemoteJobSources.ts # APIs públicas Himalayas e Jobicy
 │       │   └── filters/deterministicFilter.ts
 │       └── supervisor-users/
 │           └── index.ts
@@ -256,6 +259,7 @@ CVCerto/
 │   └── e2e/
 │       ├── radar.spec.ts      # Validação E2E do Radar Diário de Vagas IA (filtros, descarte, Kanban, JobAnalyzer)
 │       ├── radar-outlook-contracts.spec.ts # Regressões de seleção e resposta de envio
+│       ├── radar-fontes.spec.ts # Validação das fontes remotas, links e elegibilidade no Brasil
 │       ├── rbac-supervisor.spec.ts # Validação E2E de RBAC, Gates, Perfil Zerado, Sync -> Preview e Painel Supervisor
 │       └── rotas.spec.ts      # Validação funcional das rotas públicas/protegidas e renderização
 └── src/
@@ -360,6 +364,7 @@ main.tsx (PWA registerSW)
 
 8. **Busca do Radar**: Para perfis técnicos, usa os sinais do Perfil Mestre em até 12 consultas na Adzuna para desenvolvimento júnior ou pleno, Azure e cloud, suporte e infraestrutura. A frente cloud prioriza funções júnior, suporte e operação. Azure e AZ-900 habilitam buscas focadas em Azure, incluindo serviços próximos ao AI-200 como objetivos de transição. Cada frente tem até quatro vagas reservadas no lote Gemini de 12 e vagas remanescentes podem ocupar espaços livres. Fora desse escopo técnico, preserva as consultas por cargo e especialidade do perfil. O filtro exige evidência de modalidade remota ou de localização em Brasília-DF e também é aplicado na leitura de itens antigos. A projeção de fatos exclui campos de contato. Respostas incompletas da triagem falham com possibilidade de retentativa.
 9. **Candidatura por Outlook**: O supervisor conecta sua conta Microsoft por MSAL com `Mail.Send` delegado. O PDF é renderizado a partir do Perfil Mestre ou da versão salva da candidatura selecionada. O Graph recebe o envio pela conta conectada e a UI só confirma aceite após HTTP 202. A resposta não altera a etapa de recrutamento no Kanban.
+10. **Fontes complementares do Radar**: Himalayas e Jobicy consultam as três frentes em paralelo com a Adzuna e só adicionam vagas remotas elegíveis no Brasil. O anúncio pode estar em outro idioma e a triagem é exibida em português. A Adzuna também consulta Brasília-DF. Os cartões mostram a origem e preservam o link fornecido pela fonte. Anúncios expirados saem da listagem ativa e a execução diária verifica encerramentos sem apagar o histórico. Erros de uma fonte permitem continuar com as demais.
 
 ---
 
@@ -494,6 +499,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-10 | Codex | Personalizada a busca e seleção do Radar pelo Perfil Mestre. Substituído o envio simulado por Microsoft Graph com OAuth delegado, PDF real e confirmação após HTTP 202. |
 | 2026-12-10 | Codex | Ampliado o Radar para desenvolvimento júnior e pleno, cloud e suporte. Gemini avalia as três frentes como objetivos válidos. Corrigidos o filtro remoto e a identificação de Brasília nos anúncios novos e armazenados. |
 | 2026-12-10 | Codex | Direcionada a frente Azure/cloud para funções de entrada e suporte com janela de 30 dias. Adicionadas buscas sobre serviços próximos ao AI-200 sem promover o interesse em estudo a evidência profissional. |
+| 2026-12-10 | Codex | Integradas as APIs públicas Himalayas e Jobicy às três frentes do Radar, com elegibilidade no Brasil, identificação da fonte e expiração. |
 | 2026-12-03 | Codex | Registrados o deploy das três Edge Functions e o benchmark em produção com frequência comparável à linha de base. |
 | 2026-12-03 | Codex | Implementadas cinco etapas de desempenho. Telemetria de IA, tentativas com prazo, dossiê e PDF sob demanda, histórico paginado, saldo autoritativo e reaproveitamento do Radar concluído. Contratos da IA usam Zod 4.6.6 no frontend e na Edge. |
 | 2026-12-03 | Codex | Registrado diagnóstico de desempenho em 00-anything/04 com medições do Kanban, análise do caminho de IA e propostas priorizadas. Atualizada a detecção local de Chromium. |

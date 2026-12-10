@@ -31,6 +31,7 @@ export interface DailyRadarItem {
   summary_snippet: string;
   source_url: string;
   published_at: string | null;
+  expires_at: string | null;
   direct_fit_score: number;
   adaptability_score: number;
   fit_category: RadarFitCategory;

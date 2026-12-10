@@ -32,6 +32,8 @@ A aba **Portais de Vagas** inclui o **Radar Diário de Vagas IA**, exclusivo do 
 
 A frente Azure/cloud prioriza vagas de entrada, suporte e operações. Com fundamentos de Azure no perfil, a busca também inclui serviços próximos ao AI-200, como Azure Monitor e Azure Functions. Essa cobertura serve para descobrir oportunidades de transição.
 
+O Radar consulta **Adzuna**, **Himalayas** e **Jobicy** nas três frentes. Himalayas e Jobicy complementam a busca com vagas remotas abertas a candidatos no Brasil e podem retornar anúncios em outros idiomas. As vagas aparecem com a fonte e o link correspondente. Em bancos existentes, aplique `005_daily_job_radar_source_expiry.sql` antes de publicar a nova Edge Function. As duas APIs públicas funcionam sem credenciais para a operação de baixo volume do Radar. [API Himalayas](https://himalayas.app/pt-BR/api) · [API Jobicy](https://jobicy.com/jobs-rss-feed)
+
 ## Candidatura pelo Outlook
 
 1. No Microsoft Entra, registre um aplicativo que aceite os tipos de conta Outlook usados pela equipe. Habilite a permissão delegada Microsoft Graph `Mail.Send`.
