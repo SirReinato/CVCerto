@@ -1,6 +1,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { test, expect, type Page } from "@playwright/test";
+import { jobResumeTemplate } from "../../src/presentation/templates/jobResumeTemplate";
+
+test("o layout Dev requer sinais de desenvolvimento no título", () => {
+  expect(jobResumeTemplate("Pessoa Engenheira de Software Pleno")).toBe("dev");
+  expect(jobResumeTemplate("Analista de Desenvolvimento de Sistemas Júnior")).toBe("dev");
+  expect(jobResumeTemplate("Analista de Suporte Front-end", "moderno")).toBe("moderno");
+  expect(jobResumeTemplate("Analista de Cloud Azure")).toBe("geometric");
+  expect(jobResumeTemplate(undefined, "minimalista")).toBe("minimalista");
+});
 
 function resolveSupabaseStorageKey(): string {
   let supabaseUrl = process.env.VITE_SUPABASE_URL || "";
@@ -164,14 +173,14 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     });
     await page.route("**/rest/v1/job_applications*", (route) => route.fulfill({
       json: [{ id: "app-outlook", user_id: userId, job_id: "job", status: "rascunho",
-        created_at: "2026-12-09T12:00:00Z", jobs: { title: "Analista de infraestrutura" } }],
+        created_at: "2026-12-09T12:00:00Z", jobs: { title: "Pessoa Desenvolvedora Front-end Júnior" } }],
     }));
     let versionReads = 0;
     await page.route("**/rest/v1/resume_versions*", (route) => {
       versionReads++;
       expect(new URL(route.request().url()).searchParams.get("application_id")).toBe("eq.app-outlook");
       return route.fulfill({ json: { content: {
-        personalInfo, summary: "Currículo específico de infraestrutura.",
+        personalInfo, summary: "Currículo específico de desenvolvimento.",
         experiences: [], skills: [], education: [], certifications: [], languages: [], projects: [],
       } } });
     });
@@ -190,13 +199,25 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     await page.route("https://graph.microsoft.com/v1.0/me/sendMail", async (route) => {
       sends++;
       const payload = route.request().postDataJSON();
-      expect(payload.message.subject).toBe("Candidatura: Analista de infraestrutura");
-      expect(Buffer.from(payload.message.attachments[0].contentBytes, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+      expect(payload.message.subject).toBe("Candidatura: Pessoa Desenvolvedora Front-end Júnior");
+      expect(payload.message.attachments[0].name).toBe("cv-pessoa.candidata.pdf");
+      const bytes = Buffer.from(payload.message.attachments[0].contentBytes, "base64");
+      expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+      expect(bytes.toString("latin1")).toContain("(Layout Dev)");
       await route.fulfill({ status: sends === 1 ? 401 : 202, headers: { "access-control-allow-origin": "*" } });
     });
     await page.goto("/");
+    await page.getByRole("button", { name: /CRM Candidaturas/ }).click();
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Baixar CV da Vaga" }).click();
+    const pdf = await download;
+    expect(pdf.suggestedFilename()).toBe("cv-pessoa.candidata.pdf");
+    const pdfPath = await pdf.path();
+    expect(pdfPath && fs.readFileSync(pdfPath, "latin1")).toContain("(Layout Dev)");
+
     await page.getByText("Disparo Outlook", { exact: true }).click();
     await page.getByLabel("Currículo a anexar").selectOption("app-outlook");
+    await expect(page.getByText("Layout Dev", { exact: true })).toBeVisible();
     await page.getByLabel("Destinatário indicado na vaga").fill("rh@example.com");
     await page.getByRole("button", { name: "Conectar Outlook" }).click();
     const sendButton = page.getByRole("button", { name: "Enviar candidatura com anexo" });
@@ -205,7 +226,7 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     await expect(page.getByText(/aceitou o e-mail/)).toHaveCount(0);
     await sendButton.click();
     await expect(page.getByText(/aceitou o e-mail/)).toBeVisible();
-    expect(versionReads).toBe(2);
+    expect(versionReads).toBe(3);
     expect(sends).toBe(2);
   });
 
@@ -497,6 +518,7 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Baixar PDF Oficial" }).click();
     const pdf = await download;
+    expect(pdf.suggestedFilename()).toBe("cv-ana.silva.pdf");
     await pdf.saveAs(testInfo.outputPath("curriculo-dev.pdf"));
     expect(await pdf.failure()).toBeNull();
 

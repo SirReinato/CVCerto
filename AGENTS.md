@@ -278,7 +278,7 @@ CVCerto/
     │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar, Supervisor)
     ├── presentation/          # Camada de Apresentação
     │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DevResumePreview, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, useResumePdfDownload, etc.
-    │   └── templates/         # ResumePDFTemplate.tsx, DevResumePDF.tsx, devResumeLayout.ts e renderResumePdf.ts
+    │   └── templates/         # ResumePDFTemplate.tsx, DevResumePDF.tsx, devResumeLayout.ts, renderResumePdf.ts e jobResumeTemplate.ts
     ├── rotas/                 # Roteamento declarativo
     │   ├── AppRoutes.tsx      # BrowserRouter com /login, / (protegida) e fallback *
     │   └── ProtectedRoute.tsx # Guarda de autenticação via Supabase Auth
@@ -286,7 +286,7 @@ CVCerto/
     ├── shared/                # Constantes, tipos de banco e utilitários compartilhados
     │   ├── constants/masterProfile.ts
     │   ├── types/database.types.ts
-    │   └── utils/popupLauncher.ts
+    │   └── utils/             # popupLauncher.ts e resumeName.ts
     └── theme/                 # Design system e estilos globais
         ├── GlobalStyle.ts     # Reset CSS completo via createGlobalStyle
         └── theme.ts           # Objeto de tema (colors, buttons, typography, gradients, spacing, breakpoints) + styled-components base
@@ -354,16 +354,16 @@ main.tsx (PWA registerSW)
 1. **Base da Verdade (Anti-Alucinação)**: Toda adaptação de currículo gerada pela IA deve ser validada contra os fatos reais cadastrados no Perfil Mestre (`FactAntiHallucinationValidator.ts`), proibindo invenção de experiências, cargos ou certificações.
 2. **Autenticação e Isolamento por Usuário**: Todas as rotas do workspace (`/`) exigem sessão válida via `ProtectedRoute.tsx` (Supabase Auth) e respeitam políticas RLS no PostgreSQL.
 3. **Estilização uniforme**: Novos componentes devem consumir `props.theme` via `ThemeProvider` e seguir estritamente o sufixo `Stl` sem imports de `.css` em `src/`.
-4. **Exportação Dupla (Visual + ATS)**: O sistema deve suportar visualização/exportação em PDF estilizado gerado no clique de exportação (`useResumePdfDownload.ts` e `ResumePDFTemplate.tsx`) e texto limpo otimizado para leitores ATS (`AtsTextFormatter.ts`).
+4. **Exportação Dupla (Visual + ATS)**: O sistema deve suportar visualização/exportação em PDF estilizado gerado no clique de exportação (`useResumePdfDownload.ts` e `ResumePDFTemplate.tsx`) e texto limpo otimizado para leitores ATS (`AtsTextFormatter.ts`). Os downloads em PDF usam `cv-primeiro.ultimo.pdf` com o nome do currículo exportado.
 
 5. **Análise de vaga e entrevista**: A análise inicial retorna aderência, requisitos e carta. O dossiê salvo é usado quando existe. A geração sob demanda usa uma unidade da cota para usuário comum. O cliente reaproveita o resultado em memória durante a sessão para a mesma vaga e o mesmo Perfil Mestre.
 6. **Histórico de candidaturas**: A entrada lê resumos paginados. Detalhes, análises e versões de currículo são carregados nas ações que os consomem. As métricas do funil são calculadas com todos os resumos.
-7. **Layout Dev**: A prévia e o PDF A4 exibem os projetos do currículo ativo, derivado do Perfil Mestre, em até três cartões por linha entre o resumo e as experiências. Perfis sem projetos omitem a seção. Os dois seletores compartilham a escolha do layout e o PDF Dev respeita as seções visíveis na prévia. A prévia e o PDF compactam nomes no formato legado (letras separadas por um espaço e palavras por dois) somente no cabeçalho do layout Dev.
+7. **Layout Dev**: A prévia e o PDF A4 exibem os projetos do currículo ativo, derivado do Perfil Mestre, em até três cartões por linha entre o resumo e as experiências. Perfis sem projetos omitem a seção. Os dois seletores compartilham a escolha do layout e o PDF Dev da prévia respeita as seções visíveis. Ao baixar o CV de uma vaga no Kanban ou enviar uma candidatura pelo Outlook, títulos que indicam desenvolvimento selecionam automaticamente o layout Dev. O nome legado com letras espaçadas é compactado no cabeçalho Dev e para montar o nome do arquivo.
 
 ---
 
 8. **Busca do Radar**: Para perfis técnicos, usa os sinais do Perfil Mestre em até 12 consultas na Adzuna para desenvolvimento júnior ou pleno, Azure e cloud, suporte e infraestrutura. A frente cloud prioriza funções júnior, suporte e operação. Azure e AZ-900 habilitam buscas focadas em Azure, incluindo serviços próximos ao AI-200 como objetivos de transição. Cada frente tem até quatro vagas reservadas no lote Gemini de 12 e vagas remanescentes podem ocupar espaços livres. Fora desse escopo técnico, preserva as consultas por cargo e especialidade do perfil. O filtro exige evidência de modalidade remota ou de localização em Brasília-DF e também é aplicado na leitura de itens antigos. A projeção de fatos exclui campos de contato. Respostas incompletas da triagem falham com possibilidade de retentativa.
-9. **Candidatura por Outlook**: O supervisor conecta sua conta Microsoft por MSAL com `Mail.Send` delegado. O PDF é renderizado a partir do Perfil Mestre ou da versão salva da candidatura selecionada. O Graph recebe o envio pela conta conectada e a UI só confirma aceite após HTTP 202. A resposta não altera a etapa de recrutamento no Kanban.
+9. **Candidatura por Outlook**: O supervisor conecta sua conta Microsoft por MSAL com `Mail.Send` delegado. O PDF é renderizado a partir do Perfil Mestre ou da versão salva da candidatura selecionada, com nome `cv-primeiro.ultimo.pdf`. A escolha automática do layout Dev usa o título da vaga associada ao envio. O Graph recebe o envio pela conta conectada e a UI só confirma aceite após HTTP 202. A resposta não altera a etapa de recrutamento no Kanban.
 10. **Fontes complementares do Radar**: Himalayas e Jobicy consultam as três frentes em paralelo com a Adzuna e só adicionam vagas remotas elegíveis no Brasil. O anúncio pode estar em outro idioma e a triagem é exibida em português. A Adzuna também consulta Brasília-DF. Os cartões mostram a origem e preservam o link fornecido pela fonte. Anúncios expirados saem da listagem ativa e a execução diária verifica encerramentos sem apagar o histórico. Erros de uma fonte permitem continuar com as demais.
 
 ---
@@ -501,6 +501,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-10 | Codex | Direcionada a frente Azure/cloud para funções de entrada e suporte com janela de 30 dias. Adicionadas buscas sobre serviços próximos ao AI-200 sem promover o interesse em estudo a evidência profissional. |
 | 2026-12-10 | Codex | Integradas as APIs públicas Himalayas e Jobicy às três frentes do Radar, com elegibilidade no Brasil, identificação da fonte e expiração. |
 | 2026-12-10 | Codex | Validada a cardinalidade da triagem de vagas dentro das tentativas do Gemini usando identificadores numéricos. Acrescentada telemetria de contagem por fonte. |
+| 2026-12-10 | Codex | Padronizados downloads e anexos em PDF como `cv-primeiro.ultimo.pdf`. Adotado layout Dev automático no Kanban e no Outlook para cargos de desenvolvimento. |
 | 2026-12-03 | Codex | Registrados o deploy das três Edge Functions e o benchmark em produção com frequência comparável à linha de base. |
 | 2026-12-03 | Codex | Implementadas cinco etapas de desempenho. Telemetria de IA, tentativas com prazo, dossiê e PDF sob demanda, histórico paginado, saldo autoritativo e reaproveitamento do Radar concluído. Contratos da IA usam Zod 4.6.6 no frontend e na Edge. |
 | 2026-12-03 | Codex | Registrado diagnóstico de desempenho em 00-anything/04 com medições do Kanban, análise do caminho de IA e propostas priorizadas. Atualizada a detecção local de Chromium. |

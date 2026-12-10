@@ -67,7 +67,7 @@ export function DevResumePDF({ data, title }: { data: ResumeData; title: string 
   }));
 
   return (
-    <Document title={title}>
+    <Document title={title} subject="Layout Dev">
       <Page size="A4" style={styles.page}>
         <View style={styles.header} wrap={false}>
           <Text style={styles.name}>{formatDevName(personalInfo.fullName).toUpperCase()}</Text>

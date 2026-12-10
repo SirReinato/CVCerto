@@ -4,13 +4,14 @@ import type { ResumeData } from "../../domain/entities/Resume";
 import type { ResumeTemplateType } from "../templates/ResumePDFTemplate";
 
 import { renderResumePdf } from "../templates/renderResumePdf";
+import { resumePdfFilename } from "../../shared/utils/resumeName";
 
 export function useResumePdfDownload() {
   const { showError } = useToast();
   const running = useRef(false);
   const [isGenerating, setIsGenerating] = useState(false);
 
-  async function download(loadResume: () => ResumeData | Promise<ResumeData>, filename: (resume: ResumeData) => string, template?: ResumeTemplateType) {
+  async function download(loadResume: () => ResumeData | Promise<ResumeData>, template?: ResumeTemplateType) {
     if (running.current) return;
     running.current = true;
     setIsGenerating(true);
@@ -20,7 +21,7 @@ export function useResumePdfDownload() {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = filename(resume);
+      link.download = resumePdfFilename(resume.personalInfo.fullName);
       document.body.appendChild(link);
       try {
         link.click();

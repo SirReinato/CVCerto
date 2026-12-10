@@ -7,6 +7,8 @@ import type { ResumeData } from "../../domain/entities/Resume";
 import { JobApplicationsRepository, type ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
 import { useToast } from "../../context/ToastContext";
 import { renderResumePdf } from "../templates/renderResumePdf";
+import { jobResumeTemplate } from "../templates/jobResumeTemplate";
+import { resumePdfFilename } from "../../shared/utils/resumeName";
 import type { ResumeTemplateType } from "../templates/ResumePDFTemplate";
 
 interface EmailSenderModalProps {
@@ -138,6 +140,7 @@ export function EmailSenderModal({
     ? [selectedApp, ...availableApplications.filter((app) => app.id !== selectedApp.id)]
     : availableApplications;
   const selected = applications.find((app) => app.id === attachment);
+  const deliveryTemplate = jobResumeTemplate((selected ?? selectedApp)?.jobs?.title, template);
   const attachmentLabel = attachment === "master" ? "Perfil Mestre" : selected?.jobs?.title ?? "Candidatura";
 
   async function connect() {
@@ -185,13 +188,13 @@ export function EmailSenderModal({
         ? masterProfile
         : selected && await JobApplicationsRepository.getApplicationResume(selected);
       if (!resume) throw new Error("Esta candidatura não tem uma versão de currículo disponível.");
-      const blob = await renderResumePdf(resume, template);
+      const blob = await renderResumePdf(resume, deliveryTemplate);
       const pdfBase64 = await encodePdf(blob);
       await sendGraphResume(outlook.accessToken, {
         toEmail: toEmail.trim(),
         subject: subject.trim(),
         body,
-        fileName: "curriculo.pdf",
+        fileName: resumePdfFilename(resume.personalInfo.fullName),
         pdfBase64,
       });
       showSuccess("O Outlook aceitou o e-mail para processamento.", "Candidatura por e-mail");
@@ -219,8 +222,8 @@ export function EmailSenderModal({
           <select id="email-resume" value={attachment} disabled={isBusy} onChange={(event) => {
             const next = applications.find((app) => app.id === event.target.value);
             setAttachment(event.target.value);
-            setSubject(subjectFor(next));
-            setBody(defaultMessage(candidateName, next));
+            setSubject(subjectFor(next ?? selectedApp));
+            setBody(defaultMessage(candidateName, next ?? selectedApp));
           }}>
             <option value="master">Perfil Mestre</option>
             {applications.map((app) => (
@@ -228,7 +231,10 @@ export function EmailSenderModal({
             ))}
           </select>
         </FormGroupStl>
-        <AttachmentBadgeStl><Paperclip size={16} /> {attachmentLabel} · curriculo.pdf</AttachmentBadgeStl>
+        <AttachmentBadgeStl>
+          <Paperclip size={16} /> {attachmentLabel} · PDF
+          {deliveryTemplate === "dev" && <span>Layout Dev</span>}
+        </AttachmentBadgeStl>
         <FormGroupStl>
           <label htmlFor="email-recipient">Destinatário indicado na vaga</label>
           <input id="email-recipient" type="email" value={toEmail} disabled={isBusy} onChange={(event) => setToEmail(event.target.value)} required />

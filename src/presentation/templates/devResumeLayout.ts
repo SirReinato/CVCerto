@@ -10,14 +10,7 @@ export const devColors = {
   card: "#f4f7fa",
 };
 
-export function formatDevName(name: string): string {
-  // O formato legado usa um espaço entre letras e dois entre palavras.
-  const words = name.trim().normalize("NFC").split(/[ \t]{2,}/);
-  const usesSpacedLetters =
-    words.length > 1 && words.every((word) => /^\p{L}(?:[ \t]\p{L})*$/u.test(word));
-
-  return usesSpacedLetters ? words.map((word) => word.replace(/[ \t]/g, "")).join(" ") : name;
-}
+export { normalizeLegacyResumeName as formatDevName } from "../../shared/utils/resumeName";
 
 function httpLink(value?: string) {
   const trimmed = value?.trim();

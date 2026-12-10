@@ -435,13 +435,6 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
 
-  const pdfSlug = (activeResume.personalInfo.fullName || "curriculo")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-  const pdfFileName = `cv-${pdfSlug || "curriculo"}.pdf`;
   const pdfExport = useResumePdfDownload();
 
   const handleCopyAtsText = async () => {
@@ -502,7 +495,6 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
                 disabled={pdfExport.isGenerating}
                 onClick={() => void pdfExport.download(
                   () => template === "dev" ? getVisibleDevResume(activeResume, visibleSections) : activeResume,
-                  () => pdfFileName,
                   template,
                 )}
                 style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}

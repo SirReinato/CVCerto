@@ -9,6 +9,7 @@ import {
 } from "@react-pdf/renderer";
 import { DevResumePDF } from "./DevResumePDF";
 import type { ResumeData } from "../../domain/entities/Resume";
+import { resumePdfFilename } from "../../shared/utils/resumeName";
 
 // Cores e medidas extraídas com fidelidade geométrica extrema
 const styles = StyleSheet.create({
@@ -274,19 +275,14 @@ export const ResumePDFTemplate: React.FC<ResumePDFTemplateProps> = ({
       ? [styles.sectionTitle, { color: "#0F172A", letterSpacing: 2 }]
       : styles.sectionTitle;
 
-  const pdfSlug = (data.personalInfo.fullName || "curriculo")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
+  const pdfTitle = resumePdfFilename(data.personalInfo.fullName).slice(0, -4);
 
   if (template === "dev") {
-    return <DevResumePDF data={data} title={"cv-" + (pdfSlug || "curriculo")} />;
+    return <DevResumePDF data={data} title={pdfTitle} />;
   }
 
   return (
-    <Document title={`cv-${pdfSlug || "curriculo"}`}>
+    <Document title={pdfTitle}>
       <Page size="A4" style={styles.page}>
         {/* 1. TOPO FIXO POR TEMPLATE (Repete em todas as páginas) */}
         {template === "geometric" && (

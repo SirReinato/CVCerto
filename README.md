@@ -38,7 +38,7 @@ O Radar consulta **Adzuna**, **Himalayas** e **Jobicy** nas três frentes. Himal
 
 1. No Microsoft Entra, registre um aplicativo que aceite os tipos de conta Outlook usados pela equipe. Habilite a permissão delegada Microsoft Graph `Mail.Send`.
 2. Cadastre a URL de plataforma **SPA** com o caminho `/outlook-redirect.html` para cada origem que usar o envio. Defina o ID público em `VITE_MICROSOFT_CLIENT_ID` e publique um novo build. [Configuração do MSAL](https://learn.microsoft.com/en-us/entra/msal/javascript/browser/initialization)
-3. No workspace do supervisor, conecte a conta Outlook e selecione o Perfil Mestre ou a versão de uma candidatura salva. Confira endereço, assunto e mensagem antes de enviar. O aplicativo anexa o PDF da seleção no layout ativo.
+3. No workspace do supervisor, conecte a conta Outlook e selecione o Perfil Mestre ou a versão de uma candidatura salva. Confira endereço, assunto e mensagem antes de enviar. Vagas de desenvolvimento usam o layout Dev automaticamente. O anexo segue o padrão `cv-primeiro.ultimo.pdf`.
 
 O Outlook confirma a aceitação para processamento com HTTP 202. Em caso de resultado incerto, confira os Itens Enviados antes de repetir. [Microsoft Graph sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0)
 
@@ -66,7 +66,7 @@ Consulte [AGENTS.md](./AGENTS.md) para regras obrigatórias de arquitetura, Git,
 
 ## Desempenho do workspace
 
-O PDF é gerado ao clicar em **Baixar PDF Oficial** ou **Baixar CV da Vaga**. O login não antecipa os módulos de PDF e gráficos. A PWA mantém o precache completo para uso offline após a instalação.
+O PDF é gerado ao clicar em **Baixar PDF Oficial** ou **Baixar CV da Vaga**. O download usa o primeiro e o último nome do currículo exportado, em minúsculas e sem acentos, como `cv-ana.silva.pdf`. No Kanban, **Baixar CV da Vaga** usa o layout Dev quando o título indica uma vaga de desenvolvimento. O login não antecipa os módulos de PDF e gráficos. A PWA mantém o precache completo para uso offline após a instalação.
 
 A análise de vaga entrega aderência, requisitos ATS e carta. No CRM, **Dicas & Vaga** abre dados de preparação já salvos ou oferece **Gerar dossiê de entrevista**. Uma nova geração consome uma unidade da cota de usuários comuns. Reabrir o mesmo dossiê na sessão reaproveita o resultado enquanto o perfil e a vaga são os mesmos.
 

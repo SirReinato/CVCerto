@@ -14,6 +14,7 @@ import {
   Save,
 } from "lucide-react";
 import { useResumePdfDownload } from "./useResumePdfDownload";
+import { jobResumeTemplate } from "../templates/jobResumeTemplate";
 import type { ApplicationStatus } from "../../shared/types/database.types";
 import { JobApplicationsRepository, type ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
 import type { ResumeData } from "../../domain/entities/Resume";
@@ -566,12 +567,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                           disabled={pdfExport.isGenerating}
                           onClick={() => void pdfExport.download(
                             async () => (await JobApplicationsRepository.getApplicationResume(app)) ?? masterProfile,
-                            resume => {
-                              const slug = resume.personalInfo.fullName.normalize("NFD")
-                                .toLowerCase().replace(/[\u0300-\u036f]/g, "")
-                                .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-                              return `cv-${slug || "curriculo"}-${app.id}.pdf`;
-                            }
+                            jobResumeTemplate(app.jobs?.title)
                           )}
                           style={{
                             flex: 1,
