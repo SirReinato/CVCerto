@@ -28,7 +28,7 @@ Em **Visualizar Currículo**, selecione **Dev** na barra da prévia ou **Dev · 
 
 ## Radar Diário de Vagas IA (Exclusivo Supervisor)
 
-A aba **Portais de Vagas** inclui o **Radar Diário de Vagas IA**, exclusivo do supervisor. A Edge Function `daily-ai-jobs-radar` usa o cargo-alvo, os cargos exercidos e as especialidades do Perfil Mestre para montar até três buscas na Adzuna. O Radar aplica os filtros de idioma e região, remove duplicatas e prioriza vagas com sinais de aderência antes de enviar até 12 anúncios ao Gemini. As vagas podem ser levadas ao analisador ou salvas no CRM como rascunho.
+A aba **Portais de Vagas** inclui o **Radar Diário de Vagas IA**, exclusivo do supervisor. Para perfis técnicos, o Radar busca vagas de desenvolvimento júnior e pleno, Azure e cloud, suporte e infraestrutura, usando o Perfil Mestre para escolher termos e avaliar aderência. Cada frente tem espaço reservado na triagem Gemini de até 12 anúncios. A busca inclui vagas remotas ou com localização indicada em Brasília-DF. Menções ao atendimento remoto contam como atividade da vaga. As vagas podem ser levadas ao analisador ou salvas no CRM como rascunho.
 
 ## Candidatura pelo Outlook
 

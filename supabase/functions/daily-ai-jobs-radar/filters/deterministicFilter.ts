@@ -144,35 +144,50 @@ export function isPortugueseJob(title: string, summarySnippet: string): boolean 
  * Identifica se a vaga menciona Brasília / Distrito Federal.
  */
 export function detectBrasiliaDf(locationRaw: string, title: string, summarySnippet: string): boolean {
-  const norm = normalizeText(`${locationRaw} ${title} ${summarySnippet}`);
-  if (!norm) return false;
-  if (BRASILIA_TERMS.some((term) => norm.includes(term))) {
-    return true;
-  }
-  return /\bdf\b/.test(norm);
+  const location = ` ${normalizeText(locationRaw)} `;
+  if (BRASILIA_TERMS.some((term) => location.includes(` ${term} `)) || /\bdf\b/.test(location)) return true;
+  if (/\b(?:brasilia|distrito federal|df)$/.test(normalizeText(title))) return true;
+  const description = normalizeText(summarySnippet);
+  return /\b(?:local(?:idade)?(?: de trabalho)?|lotacao|localizacao) (?:em )?(?:brasilia|distrito federal)\b/.test(description)
+    || /\b(?:vaga|oportunidade) (?:para|de) (?:[a-z0-9]+ ){0,9}brasilia df\b/.test(description)
+    || /\b(?:atuar|trabalhar) (?:presencialmente )?em (?:brasilia|distrito federal)\b/.test(description);
 }
 
-/**
- * Classifica modelo de trabalho com precedência estrita: remoto > hibrido > presencial.
- */
+const modeLabel = "(?:modalidade|regime|modelo(?: de trabalho)?|tipo de trabalho|local de trabalho|vaga)";
+const explicitModel = new RegExp(`\\b${modeLabel} (remot[oa]|remote|home office|teletrabalho|hibrid[oa]|presencial)\\b`, "g");
+
 export function classifyWorkModel(
   locationRaw: string,
   title: string,
   summarySnippet: string
 ): WorkModel | null {
-  const norm = normalizeText(`${locationRaw} ${title} ${summarySnippet}`);
-  if (!norm) return null;
+  const location = normalizeText(locationRaw);
+  const headline = normalizeText(title);
+  const description = normalizeText(summarySnippet);
+  const models = [...description.matchAll(explicitModel)].map((match) => match[1]);
+  const mode = `${location} ${models.join(" ")}`;
 
-  if (/\b(remoto|remota|home office|trabalho remoto|100 remoto|teletrabalho)\b/.test(norm)) {
+  if (/\b(hibrid[oa]|hybrid)\b/.test(mode) || /\b(?:hibrid[oa]|hybrid)$/.test(headline)) return "hibrido";
+  if (/\bpresencial\b/.test(mode) || /\bpresencial$/.test(headline)) return "presencial";
+  if (/\b(?:nao remot[oa]|sem home office|trabalho obrigatoriamente presencial)\b/.test(description) ||
+      /\b(?:dias? presenciais|dias? (?:no|em) escritorio|comparecimento presencial)\b/.test(description)) return null;
+
+  const remoteInTitle = /\b(?:remot[oa]|remote|home office|teletrabalho)$/.test(headline)
+    && !/\b(?:suporte|atendimento|acesso|assistencia) remot[oa]$/.test(headline);
+  if (remoteInTitle || /\b(remot[oa]|remote|home office|teletrabalho)\b/.test(mode) ||
+      /\b(?:100 (?:remot[oa]|remote|home office)|(?:trabalho|atuacao|contratacao) (?:totalmente )?remot[oa]|(?:trabalhar|atuar) (?:de forma )?remotamente|full remote)\b/.test(description)) {
     return "remoto";
   }
-  if (/\b(hibrido|hibrida|modelo hibrido)\b/.test(norm)) {
-    return "hibrido";
-  }
-  if (/\b(presencial|modelo presencial|100 presencial)\b/.test(norm)) {
-    return "presencial";
-  }
   return null;
+}
+
+export function getRadarWorkLocation(
+  location: string, title: string, summary: string,
+): { workModel: WorkModel; isBrasiliaDf: boolean } | null {
+  const isBrasiliaDf = detectBrasiliaDf(location, title, summary);
+  const detected = classifyWorkModel(location, title, summary);
+  if (detected !== "remoto" && !isBrasiliaDf) return null;
+  return { workModel: detected ?? "presencial", isBrasiliaDf };
 }
 
 /**
@@ -219,18 +234,14 @@ export async function filterAndDeduplicateCandidates(
     if (!isSafeHttpUrl(job.sourceUrl)) continue;
     if (!isPortugueseJob(job.title, job.summarySnippet)) continue;
 
-    const isBrasiliaDf = detectBrasiliaDf(job.locationRaw, job.title, job.summarySnippet);
-    const detectedWorkModel = classifyWorkModel(job.locationRaw, job.title, job.summarySnippet);
-    const workModel: WorkModel | null = detectedWorkModel ?? (isBrasiliaDf ? "presencial" : null);
-    if (!workModel) continue;
-
-    if (workModel !== "remoto" && !isBrasiliaDf) continue;
+    const eligibility = getRadarWorkLocation(job.locationRaw, job.title, job.summarySnippet);
+    if (!eligibility) continue;
 
     const fingerprint = await computeFingerprint(
       job.title,
       job.companyName,
       job.externalId,
-      workModel
+      eligibility.workModel
     );
 
     if (seenFingerprints.has(fingerprint)) continue;
@@ -238,8 +249,7 @@ export async function filterAndDeduplicateCandidates(
 
     filtered.push({
       ...job,
-      workModel,
-      isBrasiliaDf,
+      ...eligibility,
       fingerprint,
     });
   }

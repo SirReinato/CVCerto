@@ -102,12 +102,17 @@ async function deduplicateAgainstDatabase(
 
   const fingerprints = candidates.map((c) => c.fingerprint);
 
-  const [existingRadarRes, existingCrmRes] = await Promise.all([
+  const [existingRadarRes, existingSourceRes, existingCrmRes] = await Promise.all([
     adminClient
       .from("daily_job_radar_items")
       .select("fingerprint")
       .eq("user_id", userId)
       .in("fingerprint", fingerprints),
+    adminClient
+      .from("daily_job_radar_items")
+      .select("source, external_id")
+      .eq("user_id", userId)
+      .in("external_id", [...new Set(candidates.map((candidate) => candidate.externalId))]),
     adminClient
       .from("jobs")
       .select("title, source_url, companies(name)")
@@ -115,10 +120,14 @@ async function deduplicateAgainstDatabase(
   ]);
 
   if (existingRadarRes.error) throw existingRadarRes.error;
+  if (existingSourceRes.error) throw existingSourceRes.error;
   if (existingCrmRes.error) throw existingCrmRes.error;
 
   const existingFingerprints = new Set<string>(
     (existingRadarRes.data ?? []).map((row: { fingerprint: string }) => row.fingerprint)
+  );
+  const existingSourceIds = new Set(
+    (existingSourceRes.data ?? []).map((row) => `${row.source}:${row.external_id}`),
   );
 
   const existingCrmUrls = new Set<string>();
@@ -138,7 +147,8 @@ async function deduplicateAgainstDatabase(
   }
 
   return candidates.filter((candidate) => {
-    if (existingFingerprints.has(candidate.fingerprint)) return false;
+    if (existingFingerprints.has(candidate.fingerprint) ||
+        existingSourceIds.has(`${candidate.source}:${candidate.externalId}`)) return false;
 
     const normCandidateUrl = normalizeUrl(candidate.sourceUrl);
     if (existingCrmUrls.has(normCandidateUrl)) return false;
@@ -201,7 +211,7 @@ ${JSON.stringify(
 }
 
 serve(async (req: Request) => {
-  const timing = aiTimings(req, "daily-ai-jobs-radar", "v2");
+  const timing = aiTimings(req, "daily-ai-jobs-radar", "v3");
   const response = await handleRequest(req, timing);
   if (req.method !== "OPTIONS") timing.finish(response.status);
   return response;
@@ -371,8 +381,8 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
   // 5. Pipeline de coleta, pré-filtro, deduplicação e triagem Gemini
   try {
     const adapter = new AdzunaBrAdapter();
-    const queryResults = await timing.measure("adzuna", () => Promise.allSettled(search.queries.map((keywords) => adapter.fetchJobs({
-      keywords,
+    const queryResults = await timing.measure("adzuna", () => Promise.allSettled(search.searches.map((options) => adapter.fetchJobs({
+      ...options,
       page: 1,
       resultsPerPage: 50,
       maxDaysOld: 14,
@@ -386,7 +396,7 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
     const dedupedCandidates = await timing.measure("deduplication", async () =>
       deduplicateAgainstDatabase(adminClient, userId, await filterAndDeduplicateCandidates(rawCandidates))
     );
-    const batch = dedupedCandidates.sort(search.compare).slice(0, MAX_DAILY_CANDIDATES);
+    const batch = search.selectBatch(dedupedCandidates, MAX_DAILY_CANDIDATES);
 
     if (batch.length > 0) {
       const triage = await classifyCandidatesWithGemini(

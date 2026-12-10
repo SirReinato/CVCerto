@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { buildRadarSearch } from "../../supabase/functions/daily-ai-jobs-radar/radarSearch";
+import { classifyWorkModel, detectBrasiliaDf } from "../../supabase/functions/daily-ai-jobs-radar/filters/deterministicFilter";
 import { sendGraphResume } from "../../src/infrastructure/mail/OutlookGraphMailService";
 
 test("usa o objetivo profissional e ordena títulos antes do limite do Radar", () => {
@@ -12,7 +13,7 @@ test("usa o objetivo profissional e ordena títulos antes do limite do Radar", (
   expect(JSON.stringify(support.facts)).not.toContain("private@example.com");
   const unrelated = Array.from({ length: 12 }, () => ({ title: "Enfermeiro", summarySnippet: "" }));
   const relevant = { title: "Analista de Suporte N2", summarySnippet: "" };
-  expect([...unrelated, relevant].sort(support.compare).slice(0, 12)).toContain(relevant);
+  expect(support.selectBatch([...unrelated, relevant], 12)).toContain(relevant);
   expect(buildRadarSearch([{ type: "personal_info", data: {} }]).queries).toEqual([]);
 });
 
@@ -30,4 +31,33 @@ test("envia os bytes do PDF e só considera 202 como aceitação", async () => {
     if (status === 202) await expect(send).resolves.toBeUndefined();
     else await expect(send).rejects.toThrow();
   }
+});
+
+test("reserva espaço para desenvolvimento, cloud e suporte", () => {
+  const search = buildRadarSearch([
+    { type: "personal_info", data: { personalInfo: { targetRoleOrTags: "Analista de Suporte | Microsoft 365" } } },
+    { type: "project", data: { name: "Portfólio", stack: "React e Next.js" } },
+    { type: "certification", data: { name: "Azure Fundamentals" } },
+  ]);
+  expect(search.queries).toEqual(expect.arrayContaining([
+    expect.stringMatching(/react/), expect.stringMatching(/azure/), expect.stringMatching(/suporte/),
+  ]));
+  const sample = [
+    ...Array.from({ length: 8 }, (_, index) => ({ title: `Analista de Suporte ${index}`, summarySnippet: "Microsoft 365" })),
+    { title: "Pessoa Desenvolvedora Front-end Júnior", summarySnippet: "React" },
+    { title: "Analista Cloud Azure Pleno", summarySnippet: "Azure" },
+  ];
+  expect(search.selectBatch(sample, 6).map(({ title }) => title)).toEqual(expect.arrayContaining([
+    sample[8].title, sample[9].title,
+  ]));
+});
+
+test("distingue modalidade de atividade remota e exige localização explícita", () => {
+  expect(classifyWorkModel("Fortaleza, CE", "Analista de Suporte", "Atendimento remoto da DTI e visitas locais.")).toBeNull();
+  expect(classifyWorkModel("São Paulo, SP", "Assistente de TI", "Prestar atendimento presencial, por telefone e acesso remoto.")).toBeNull();
+  expect(classifyWorkModel("Brasil", "Desenvolvedor React Pleno", "Modalidade: 100% remoto.")).toBe("remoto");
+  expect(classifyWorkModel("São Paulo", "Desenvolvedor Remoto", "Regime híbrido.")).toBe("hibrido");
+  expect(classifyWorkModel("Brasil", "Analista de infraestrutura", "Modelo de trabalho: não remoto.")).toBeNull();
+  expect(detectBrasiliaDf("Guarulhos, São Paulo", "Analista de suporte", "Equipe nacional com clientes em Brasília.")).toBe(false);
+  expect(detectBrasiliaDf("Salvador, Bahia", "Analista de Suporte", "Oportunidade para Analista de Suporte de TI - Brasília/DF.")).toBe(true);
 });

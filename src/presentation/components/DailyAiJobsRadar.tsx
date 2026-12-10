@@ -24,6 +24,15 @@ import type {
 import { DailyJobRadarRepository } from "../../infrastructure/supabase/DailyJobRadarRepository";
 import { isSafeHttpUrl, openSideBrowser } from "../../shared/utils/popupLauncher";
 import { useToast } from "../../context/ToastContext";
+import { getRadarWorkLocation } from "../../../supabase/functions/daily-ai-jobs-radar/filters/deterministicFilter";
+
+function eligibleRadarItems(items: DailyRadarItem[]): DailyRadarItem[] {
+  return items.flatMap((item) => {
+    const eligibility = getRadarWorkLocation(item.location_raw, item.title, item.summary_snippet);
+    if (!eligibility) return [];
+    return [{ ...item, work_model: eligibility.workModel, is_brasilia_df: eligibility.isBrasiliaDf }];
+  });
+}
 
 interface DailyAiJobsRadarProps {
   userId: string;
@@ -415,7 +424,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
         ]);
 
         if (isCancelled) return;
-        setItems(cachedItems);
+        setItems(eligibleRadarItems(cachedItems));
         setTodayRun(cachedRun);
         if (cachedRun?.status === "completed") {
           setTriggerStatus("already_ran");
@@ -437,7 +446,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
 
         setTriggerStatus(response.status);
         setTodayRun(response.run);
-        setItems(response.items);
+        setItems(eligibleRadarItems(response.items));
         if (response.status === "failed" && response.error) {
           setErrorMessage(response.error);
         }
@@ -467,7 +476,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
       const response = await DailyJobRadarRepository.triggerDailyRadar("retry");
       setTriggerStatus(response.status);
       setTodayRun(response.run);
-      setItems(response.items);
+      setItems(eligibleRadarItems(response.items));
       if (response.status === "completed") {
         showSuccess("Radar diário atualizado com sucesso!", "Radar IA");
       } else if (response.error) {
@@ -562,8 +571,8 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
             Radar Diário de Vagas IA (PT-BR · Remoto ou Brasília-DF)
           </h3>
           <p>
-            Atualização automática 1x por dia civil (America/Sao_Paulo) sobre vagas de IA e
-            Desenvolvimento com IA, com triagem ancorada na sua Base da Verdade.
+            Vagas de desenvolvimento júnior e pleno, Azure e cloud, suporte e infraestrutura.
+            A busca diária usa seu Perfil Mestre.
           </p>
         </RadarTitleGroupStl>
 
@@ -692,7 +701,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
           {filteredItems.length === 0 ? (
             <EmptyStateStl>
               {isRefreshing
-                ? "Buscando e classificando novas vagas de IA..."
+                ? "Buscando e classificando novas vagas..."
                 : "Nenhuma nova vaga aderente encontrada hoje para os filtros selecionados."}
             </EmptyStateStl>
           ) : (

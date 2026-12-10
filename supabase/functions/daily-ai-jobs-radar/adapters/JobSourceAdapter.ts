@@ -20,6 +20,8 @@ export interface NormalizedCandidateJob {
 
 export interface JobFetchOptions {
   keywords: string;
+  where?: string;
+  remote?: boolean;
   page?: number;
   resultsPerPage?: number;
   maxDaysOld?: number;
@@ -86,6 +88,8 @@ export class AdzunaBrAdapter implements JobSourceAdapter {
       results_per_page: String(resultsPerPage),
       "content-type": "application/json",
     });
+    if (options.where) params.set("where", options.where);
+    if (options.remote) params.set("what_or", "remoto remota remote home teletrabalho");
 
     const url = `https://api.adzuna.com/v1/api/jobs/br/search/${page}?${params.toString()}`;
     const controller = new AbortController();
