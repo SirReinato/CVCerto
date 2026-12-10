@@ -185,6 +185,7 @@ As variáveis de ambiente do client-side devem seguir o prefixo `VITE_` para fic
 | ----- | ----- | ----- |
 | `VITE_SUPABASE_URL` | URL do projeto Supabase | `https://your-project.supabase.co` |
 | `VITE_SUPABASE_ANON_KEY` | Chave pública `anon` do Supabase (protegida por RLS) | `your-anon-key` |
+| `VITE_MICROSOFT_CLIENT_ID` | ID público do aplicativo SPA no Microsoft Entra com permissão delegada `Mail.Send` | `your-microsoft-application-client-id` |
 | `GEMINI_API_KEY` | Chave Gemini usada exclusivamente no servidor / Supabase Edge Functions (`analyze-job`, `analyze-skill`, `daily-ai-jobs-radar`) | `your-gemini-api-key` |
 | `ADZUNA_APP_ID` | ID da aplicação Adzuna BR (EXCLUSIVO Supabase Edge Secrets para `daily-ai-jobs-radar`, nunca `VITE_`) | `your-adzuna-app-id` |
 | `ADZUNA_APP_KEY` | Chave da aplicação Adzuna BR (EXCLUSIVO Supabase Edge Secrets para `daily-ai-jobs-radar`, nunca `VITE_`) | `your-adzuna-app-key` |
@@ -221,6 +222,7 @@ CVCerto/
 ├── .gitignore                 # Arquivos ignorados (node_modules, .env*, dist, dev-dist, graphify-out)
 ├── .env.example               # Template público de variáveis de ambiente
 ├── index.html                 # Ponto de entrada HTML do Vite
+├── outlook-redirect.html      # Página de retorno do popup Microsoft via MSAL
 ├── public/                    # Assets estáticos públicos (ícones PWA, manifest, etc.)
 ├── supabase/                  # Migrações SQL, schema consolidado, seed e Edge Functions
 │   ├── consolidated_schema.sql
@@ -245,6 +247,7 @@ CVCerto/
 │       │   └── index.ts
 │       ├── daily-ai-jobs-radar/
 │       │   ├── index.ts
+│       │   ├── radarSearch.ts  # Enquadramento profissional, consultas e ordenação pré-Gemini
 │       │   ├── adapters/JobSourceAdapter.ts
 │       │   └── filters/deterministicFilter.ts
 │       └── supervisor-users/
@@ -252,6 +255,7 @@ CVCerto/
 ├── tests/                     # Testes funcionais e fluxos E2E com Playwright
 │   └── e2e/
 │       ├── radar.spec.ts      # Validação E2E do Radar Diário de Vagas IA (filtros, descarte, Kanban, JobAnalyzer)
+│       ├── radar-outlook-contracts.spec.ts # Regressões de seleção e resposta de envio
 │       ├── rbac-supervisor.spec.ts # Validação E2E de RBAC, Gates, Perfil Zerado, Sync -> Preview e Painel Supervisor
 │       └── rotas.spec.ts      # Validação funcional das rotas públicas/protegidas e renderização
 └── src/
@@ -266,11 +270,11 @@ CVCerto/
     │   └── services/          # Serviços de domínio (AtsTextFormatter.ts)
     ├── infrastructure/        # Camada de Infraestrutura (integrações externas)
     │   ├── ai/                # AiJobAnalysisService.ts, AiSkillAnalysisService.ts, measureAiInteraction.ts
-    │   ├── mail/              # OutlookGraphMailService.ts
+    │   ├── mail/              # OutlookGraphMailService.ts e outlookRedirect.ts
     │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar, Supervisor)
     ├── presentation/          # Camada de Apresentação
     │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DevResumePreview, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, useResumePdfDownload, etc.
-    │   └── templates/         # ResumePDFTemplate.tsx, DevResumePDF.tsx e devResumeLayout.ts
+    │   └── templates/         # ResumePDFTemplate.tsx, DevResumePDF.tsx, devResumeLayout.ts e renderResumePdf.ts
     ├── rotas/                 # Roteamento declarativo
     │   ├── AppRoutes.tsx      # BrowserRouter com /login, / (protegida) e fallback *
     │   └── ProtectedRoute.tsx # Guarda de autenticação via Supabase Auth
@@ -351,6 +355,11 @@ main.tsx (PWA registerSW)
 5. **Análise de vaga e entrevista**: A análise inicial retorna aderência, requisitos e carta. O dossiê salvo é usado quando existe. A geração sob demanda usa uma unidade da cota para usuário comum. O cliente reaproveita o resultado em memória durante a sessão para a mesma vaga e o mesmo Perfil Mestre.
 6. **Histórico de candidaturas**: A entrada lê resumos paginados. Detalhes, análises e versões de currículo são carregados nas ações que os consomem. As métricas do funil são calculadas com todos os resumos.
 7. **Layout Dev**: A prévia e o PDF A4 exibem os projetos do currículo ativo, derivado do Perfil Mestre, em até três cartões por linha entre o resumo e as experiências. Perfis sem projetos omitem a seção. Os dois seletores compartilham a escolha do layout e o PDF Dev respeita as seções visíveis na prévia. A prévia e o PDF compactam nomes no formato legado (letras separadas por um espaço e palavras por dois) somente no cabeçalho do layout Dev.
+
+---
+
+8. **Busca do Radar**: Deriva até três consultas da Adzuna do cargo-alvo, cargos exercidos e especialidades no Perfil Mestre. Ordena o conjunto deduplicado por coincidências profissionais antes da triagem Gemini de até 12 vagas. A projeção de fatos exclui campos de contato. Respostas incompletas da triagem falham com possibilidade de retentativa.
+9. **Candidatura por Outlook**: O supervisor conecta sua conta Microsoft por MSAL com `Mail.Send` delegado. O PDF é renderizado a partir do Perfil Mestre ou da versão salva da candidatura selecionada. O Graph recebe o envio pela conta conectada e a UI só confirma aceite após HTTP 202. A resposta não altera a etapa de recrutamento no Kanban.
 
 ---
 
@@ -482,6 +491,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
 | 2026-12-10 | Codex | Registrada análise de personalização do Radar e canais de candidatura em 00-anything/08, com critérios de avaliação e roteiro de implementação. |
+| 2026-12-10 | Codex | Personalizada a busca e seleção do Radar pelo Perfil Mestre. Substituído o envio simulado por Microsoft Graph com OAuth delegado, PDF real e confirmação após HTTP 202. |
 | 2026-12-03 | Codex | Registrados o deploy das três Edge Functions e o benchmark em produção com frequência comparável à linha de base. |
 | 2026-12-03 | Codex | Implementadas cinco etapas de desempenho. Telemetria de IA, tentativas com prazo, dossiê e PDF sob demanda, histórico paginado, saldo autoritativo e reaproveitamento do Radar concluído. Contratos da IA usam Zod 4.6.6 no frontend e na Edge. |
 | 2026-12-03 | Codex | Registrado diagnóstico de desempenho em 00-anything/04 com medições do Kanban, análise do caminho de IA e propostas priorizadas. Atualizada a detecção local de Chromium. |

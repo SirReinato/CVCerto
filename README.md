@@ -28,13 +28,21 @@ Em **Visualizar Currículo**, selecione **Dev** na barra da prévia ou **Dev · 
 
 ## Radar Diário de Vagas IA (Exclusivo Supervisor)
 
-A aba **Portais de Vagas** inclui o módulo **Radar Diário de Vagas IA** (restrito ao papel `admin` / Supervisor), que consulta oportunidades recentes via Edge Function (`daily-ai-jobs-radar`), aplica filtro determinístico em PT-BR (Remoto Brasil e Presencial/Híbrido em Brasília-DF) e realiza triagem preliminar em lote único via Gemini contra a Base da Verdade do usuário, permitindo enviar a vaga para o **JobAnalyzer** ou salvá-la como **Rascunho** no **CRM Candidaturas**.
+A aba **Portais de Vagas** inclui o **Radar Diário de Vagas IA**, exclusivo do supervisor. A Edge Function `daily-ai-jobs-radar` usa o cargo-alvo, os cargos exercidos e as especialidades do Perfil Mestre para montar até três buscas na Adzuna. O Radar aplica os filtros de idioma e região, remove duplicatas e prioriza vagas com sinais de aderência antes de enviar até 12 anúncios ao Gemini. As vagas podem ser levadas ao analisador ou salvas no CRM como rascunho.
+
+## Candidatura pelo Outlook
+
+1. No Microsoft Entra, registre um aplicativo que aceite os tipos de conta Outlook usados pela equipe. Habilite a permissão delegada Microsoft Graph `Mail.Send`.
+2. Cadastre a URL de plataforma **SPA** com o caminho `/outlook-redirect.html` para cada origem que usar o envio. Defina o ID público em `VITE_MICROSOFT_CLIENT_ID` e publique um novo build. [Configuração do MSAL](https://learn.microsoft.com/en-us/entra/msal/javascript/browser/initialization)
+3. No workspace do supervisor, conecte a conta Outlook e selecione o Perfil Mestre ou a versão de uma candidatura salva. Confira endereço, assunto e mensagem antes de enviar. O aplicativo anexa o PDF da seleção no layout ativo.
+
+O Outlook confirma a aceitação para processamento com HTTP 202. Em caso de resultado incerto, confira os Itens Enviados antes de repetir. [Microsoft Graph sendMail](https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0)
 
 ## RBAC, Painel do Supervisor & Cota Diária de IA
 
 * **Papéis (`user` e `admin`/Supervisor):** Contas comuns iniciam com Perfil Mestre zerado (exigindo dados pessoais/cabeçalho, resumo profissional, ao menos 1 experiência e 1 formação acadêmica antes de liberar análise de vagas) e possuem cota diária compartilhada de 10 requisições de IA (análise de vaga e análise de habilidades via Edge Functions).
 * **Painel do Supervisor:** Disponível para `admin`, permite criar contas com senha temporária (troca obrigatória no primeiro acesso), aprovar auto-cadastros pendentes (`PendingApprovalGate`), ativar/desativar/excluir usuários, ajustar cotas individuais e acompanhar consumo diário de IA e vagas enviadas.
-* **Módulos Restritos:** **Disparo Outlook** e **Radar Diário de Vagas IA** ficam ocultos na interface e bloqueados no servidor (RLS + Edge Functions) para usuários comuns.
+* **Módulos Restritos:** A interface de Outlook e Radar exige supervisor. A Edge Function do Radar valida o papel no servidor. O Graph autoriza o envio a partir da conta Microsoft conectada.
 
 > **Segurança (Edge Secrets):** As credenciais `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` e `GEMINI_API_KEY` devem ser configuradas **exclusivamente** nos Secrets das Edge Functions do Supabase (nunca com prefixo `VITE_`).
 

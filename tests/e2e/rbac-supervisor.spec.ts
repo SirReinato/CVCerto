@@ -152,6 +152,63 @@ async function setupAuthSession(
 }
 
 test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
+  test("Outlook anexa a versão salva e confirma apenas o aceite do Graph", async ({ page }) => {
+    const userId = "outlook-supervisor";
+    const personalInfo = {
+      fullName: "Pessoa Candidata", targetRoleOrTags: "Analista", city: "Brasília",
+      phone: "61 99999-0000", email: "candidato@example.com",
+    };
+    await setupAuthSession(page, {
+      userId, email: personalInfo.email, role: "admin", isActive: true, mustChangePassword: false,
+      masterFacts: [{ type: "personal_info", data: { personalInfo, summary: "Perfil Mestre" } }],
+    });
+    await page.route("**/rest/v1/job_applications*", (route) => route.fulfill({
+      json: [{ id: "app-outlook", user_id: userId, job_id: "job", status: "rascunho",
+        created_at: "2026-12-09T12:00:00Z", jobs: { title: "Analista de infraestrutura" } }],
+    }));
+    let versionReads = 0;
+    await page.route("**/rest/v1/resume_versions*", (route) => {
+      versionReads++;
+      expect(new URL(route.request().url()).searchParams.get("application_id")).toBe("eq.app-outlook");
+      return route.fulfill({ json: { content: {
+        personalInfo, summary: "Currículo específico de infraestrutura.",
+        experiences: [], skills: [], education: [], certifications: [], languages: [], projects: [],
+      } } });
+    });
+    await page.route(/\/(@azure_msal-browser\.js|@azure\/msal-browser\/.*\/index\.mjs)(\?|$)/, (route) =>
+      route.fulfill({
+        contentType: "text/javascript",
+        body: `export class PublicClientApplication {
+          async initialize() {}
+          async loginPopup() {
+            return { accessToken: "mock-graph-token", expiresOn: new Date(Date.now() + 60000),
+              account: { username: "candidato@example.com" } };
+          }
+        }`,
+      }));
+    let sends = 0;
+    await page.route("https://graph.microsoft.com/v1.0/me/sendMail", async (route) => {
+      sends++;
+      const payload = route.request().postDataJSON();
+      expect(payload.message.subject).toBe("Candidatura: Analista de infraestrutura");
+      expect(Buffer.from(payload.message.attachments[0].contentBytes, "base64").subarray(0, 5).toString()).toBe("%PDF-");
+      await route.fulfill({ status: sends === 1 ? 401 : 202, headers: { "access-control-allow-origin": "*" } });
+    });
+    await page.goto("/");
+    await page.getByText("Disparo Outlook", { exact: true }).click();
+    await page.getByLabel("Currículo a anexar").selectOption("app-outlook");
+    await page.getByLabel("Destinatário indicado na vaga").fill("rh@example.com");
+    await page.getByRole("button", { name: "Conectar Outlook" }).click();
+    const sendButton = page.getByRole("button", { name: "Enviar candidatura com anexo" });
+    await sendButton.click();
+    await expect(page.getByText(/Outlook recusou a autorização/)).toBeVisible();
+    await expect(page.getByText(/aceitou o e-mail/)).toHaveCount(0);
+    await sendButton.click();
+    await expect(page.getByText(/aceitou o e-mail/)).toBeVisible();
+    expect(versionReads).toBe(2);
+    expect(sends).toBe(2);
+  });
+
   test("1. Conta pendente (!isActive) é bloqueada no PendingApprovalGate", async ({ page }) => {
     await setupAuthSession(page, {
       userId: "user-pending",

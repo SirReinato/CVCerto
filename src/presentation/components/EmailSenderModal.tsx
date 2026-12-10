@@ -1,24 +1,24 @@
-import React, { useState } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import type { AuthenticationResult } from "@azure/msal-browser";
 import styled from "styled-components";
-import { Mail, Send, CheckCircle2, Paperclip } from "lucide-react";
-import { OutlookGraphMailService } from "../../infrastructure/mail/OutlookGraphMailService";
+import { Mail, Send, Paperclip } from "lucide-react";
+import { sendGraphResume } from "../../infrastructure/mail/OutlookGraphMailService";
 import type { ResumeData } from "../../domain/entities/Resume";
-import type { ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
+import { JobApplicationsRepository, type ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
 import { useToast } from "../../context/ToastContext";
-
+import { renderResumePdf } from "../templates/renderResumePdf";
+import type { ResumeTemplateType } from "../templates/ResumePDFTemplate";
 
 interface EmailSenderModalProps {
-  userId: string;
-  applicationId?: string;
-  defaultEmail?: string;
   candidateName: string;
   masterProfile: ResumeData;
-  availableApplications?: ApplicationItem[];
+  availableApplications: ApplicationItem[];
   selectedApp?: ApplicationItem | null;
+  template: ResumeTemplateType;
   onSent?: () => void;
 }
 
-const Card = styled.div`
+const CardStl = styled.div`
   background-color: #ffffff;
   border-radius: 8px;
   padding: 24px;
@@ -28,7 +28,7 @@ const Card = styled.div`
   gap: 16px;
 `;
 
-const FormGroup = styled.div`
+const FormGroupStl = styled.div`
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -60,7 +60,7 @@ const FormGroup = styled.div`
   }
 `;
 
-const SubmitButton = styled.button`
+const SubmitButtonStl = styled.button`
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -86,7 +86,7 @@ const SubmitButton = styled.button`
   }
 `;
 
-const AttachmentBadge = styled.div`
+const AttachmentBadgeStl = styled.div`
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -100,189 +100,151 @@ const AttachmentBadge = styled.div`
   border: 1px dashed #b3d7ff;
 `;
 
-export const EmailSenderModal: React.FC<EmailSenderModalProps> = ({
-  userId,
-  applicationId,
-  defaultEmail,
-  candidateName,
-  masterProfile,
-  availableApplications = [],
-  selectedApp,
-  onSent,
-}) => {
-  const [selectedAttachmentType, setSelectedAttachmentType] = useState<string>(
-    selectedApp?.id ? selectedApp.id : "master"
-  );
-  const getInitialSubject = () => {
-    if (selectedApp?.jobs?.title) {
-      return `Candidatura: ${selectedApp.jobs.title}`;
-    }
-    return `Candidatura: Analista de Suporte N2/N3`;
-  };
+function defaultMessage(candidateName: string, app?: ApplicationItem | null) {
+  return app?.cover_letter?.trim() ||
+    `Olá,\n\nCompartilho meu currículo para avaliação. Fico à disposição para conversar.\n\nAtenciosamente,\n${candidateName}`;
+}
 
-  const getInitialBody = () => {
-    if (selectedApp?.cover_letter) {
-      return selectedApp.cover_letter;
-    }
-    const role = selectedApp?.jobs?.title || "Analista de Suporte";
-    const company = selectedApp?.jobs?.companies?.name || "sua empresa";
-    return `Prezado(a) Recrutador(a),\n\nIdentifiquei grande aderência entre os desafios da oportunidade de ${role} na ${company} e minha trajetória profissional. Atuo na sustentação e suporte técnico corporativo avançado (N2/N3), com sólida experiência na administração do ecossistema Microsoft 365, Active Directory, automação de fluxos e resolução de incidentes críticos orientados a rigorosos SLAs e práticas ITIL 4.\n\nPossuo certificações Microsoft Azure Fundamentals (AZ-900) e ITIL 4 Foundation, graduação em Análise e Desenvolvimento de Sistemas e pós-graduação em Inteligência Artificial em andamento. Compartilho em anexo meu currículo profissional detalhado e coloco-me à inteira disposição para conversarmos!\n\nAtenciosamente,\n${candidateName}\n(61) 9935-3163 | rfranca.lima@outlook.com`;
-  };
+function subjectFor(app?: ApplicationItem | null) {
+  return app?.jobs?.title ? `Candidatura: ${app.jobs.title}` : "Candidatura";
+}
 
+async function encodePdf(blob: Blob) {
+  if (blob.size === 0 || blob.size >= 3_000_000) {
+    throw new Error("O PDF precisa ter menos de 3 MB para envio pelo Outlook.");
+  }
+
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  const chunks: string[] = [];
+  for (let start = 0; start < bytes.length; start += 8192) {
+    chunks.push(String.fromCharCode(...bytes.subarray(start, start + 8192)));
+  }
+  return btoa(chunks.join(""));
+}
+
+export function EmailSenderModal({
+  candidateName, masterProfile, availableApplications, selectedApp, template, onSent,
+}: EmailSenderModalProps) {
   const { showSuccess, showError } = useToast();
-  const [toEmail, setToEmail] = useState(defaultEmail || "");
-  const [subject, setSubject] = useState(getInitialSubject());
-  const [body, setBody] = useState(getInitialBody());
-  const [isSending, setIsSending] = useState(false);
-  const [isSuccess, setIsSuccess] = useState(false);
+  const clientId = import.meta.env.VITE_MICROSOFT_CLIENT_ID?.trim();
+  const busy = useRef(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [outlook, setOutlook] = useState<AuthenticationResult | null>(null);
+  const [attachment, setAttachment] = useState(selectedApp?.id ?? "master");
+  const [toEmail, setToEmail] = useState("");
+  const [subject, setSubject] = useState(subjectFor(selectedApp));
+  const [body, setBody] = useState(defaultMessage(candidateName, selectedApp));
+  const applications = selectedApp
+    ? [selectedApp, ...availableApplications.filter((app) => app.id !== selectedApp.id)]
+    : availableApplications;
+  const selected = applications.find((app) => app.id === attachment);
+  const attachmentLabel = attachment === "master" ? "Perfil Mestre" : selected?.jobs?.title ?? "Candidatura";
 
-  // Calcula o anexo atualmente selecionado (O nome do arquivo é OBRIGATORIAMENTE cv-renato-de-franca-lima.pdf)
-  const activeAttachment = React.useMemo(() => {
-    if (selectedAttachmentType === "master") {
-      return {
-        label: "Currículo Base Mais Forte (Nível N2/N3 Oficial)",
-        fileName: "cv-renato-de-franca-lima.pdf",
-        data: masterProfile,
-      };
-    }
-    const foundApp = availableApplications.find((a) => a.id === selectedAttachmentType);
-    if (foundApp) {
-      return {
-        label: `CV Personalizado da Vaga: ${foundApp.jobs?.title || "Vaga"} (${foundApp.jobs?.companies?.name || "Empresa"})`,
-        fileName: "cv-renato-de-franca-lima.pdf",
-        data: foundApp.tailored_resume || masterProfile,
-      };
-    }
-    return {
-      label: "Currículo Base Mais Forte (Nível N2/N3 Oficial)",
-      fileName: "cv-renato-de-franca-lima.pdf",
-      data: masterProfile,
-    };
-  }, [selectedAttachmentType, masterProfile, availableApplications]);
-
-  const handleSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!toEmail.trim()) return;
-
-    setIsSending(true);
+  async function connect() {
+    if (!clientId || busy.current) return;
+    busy.current = true;
+    setIsBusy(true);
+    setOutlook(null);
     try {
-      await OutlookGraphMailService.sendResumeEmail({
-        userId,
-        applicationId: selectedAttachmentType !== "master" ? selectedAttachmentType : applicationId,
-        toEmail,
-        subject,
-        body,
-        fileName: activeAttachment.fileName,
+      const { PublicClientApplication } = await import("@azure/msal-browser");
+      const client = new PublicClientApplication({
+        auth: {
+          clientId,
+          authority: "https://login.microsoftonline.com/common",
+          redirectUri: new URL("/outlook-redirect.html", window.location.origin).href,
+        },
+        cache: { cacheLocation: "memoryStorage" },
       });
-
-      setIsSuccess(true);
-      showSuccess("E-mail disparado com sucesso via Outlook Graph!", "E-mail Enviado");
-      if (onSent) onSent();
+      await client.initialize();
+      const result = await client.loginPopup({
+        scopes: ["https://graph.microsoft.com/Mail.Send"],
+        prompt: "select_account",
+      });
+      if (!result.accessToken) throw new Error();
+      setOutlook(result);
     } catch {
-      showError("Erro ao disparar e-mail via Outlook Graph. Verifique as credenciais ou tente novamente.", "Erro no Envio");
+      showError("Não foi possível conectar o Outlook. Confira a permissão de envio e tente novamente.");
     } finally {
-      setIsSending(false);
+      busy.current = false;
+      setIsBusy(false);
     }
-  };
+  }
+
+  async function handleSend(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy.current || !outlook || !toEmail.trim() || !subject.trim() || !body.trim()) return;
+    if (!outlook.expiresOn || outlook.expiresOn.getTime() <= Date.now()) {
+      setOutlook(null);
+      showError("A conexão com o Outlook expirou. Conecte a conta novamente.");
+      return;
+    }
+    busy.current = true;
+    setIsBusy(true);
+    try {
+      const resume = attachment === "master"
+        ? masterProfile
+        : selected && await JobApplicationsRepository.getApplicationResume(selected);
+      if (!resume) throw new Error("Esta candidatura não tem uma versão de currículo disponível.");
+      const blob = await renderResumePdf(resume, template);
+      const pdfBase64 = await encodePdf(blob);
+      await sendGraphResume(outlook.accessToken, {
+        toEmail: toEmail.trim(),
+        subject: subject.trim(),
+        body,
+        fileName: "curriculo.pdf",
+        pdfBase64,
+      });
+      showSuccess("O Outlook aceitou o e-mail para processamento.", "Candidatura por e-mail");
+      onSent?.();
+    } catch (error) {
+      showError(error instanceof Error ? error.message : "Não foi possível preparar o envio.");
+    } finally {
+      busy.current = false;
+      setIsBusy(false);
+    }
+  }
 
   return (
-    <Card>
-      <div>
-        <h2 style={{ margin: "0 0 6px 0", fontSize: "1.2rem", color: "#1e1e1e", display: "flex", alignItems: "center", gap: 8 }}>
-          <Mail size={22} color="#0078D4" /> Disparo Direto pelo Outlook (Microsoft Graph)
-        </h2>
-        <p style={{ margin: 0, fontSize: "0.85rem", color: "#666666" }}>
-          Envie o currículo PDF gerado diretamente pela sua conta pessoal (<code>rfranca.lima@outlook.com</code>).
-          Escolha anexar o <strong>Currículo Base Mais Forte</strong> ou o <strong>Currículo Específico Otimizado da Vaga</strong>.
-        </p>
-      </div>
-
-      <FormGroup>
-        <label>Selecione qual Currículo Anexar ao Disparo:</label>
-        <select
-          value={selectedAttachmentType}
-          onChange={(e) => {
-            setSelectedAttachmentType(e.target.value);
-            const found = availableApplications.find((a) => a.id === e.target.value);
-            if (found?.jobs?.title) {
-              setSubject(`Candidatura: ${found.jobs.title}`);
-              if (found.cover_letter) {
-                setBody(found.cover_letter);
-              } else {
-                setBody(
-                  `Prezado(a) Recrutador(a),\n\nIdentifiquei grande aderência entre os desafios da oportunidade de ${found.jobs.title} na ${found.jobs.companies?.name || "sua empresa"} e minha trajetória profissional. Atuo na sustentação e suporte técnico corporativo avançado (N2/N3), com sólida experiência na administração do ecossistema Microsoft 365, Active Directory, automação de fluxos e resolução de incidentes críticos com cumprimento rigoroso de SLAs e práticas ITIL 4.\n\nPossuo certificações Microsoft Azure Fundamentals (AZ-900) e ITIL 4 Foundation, graduação em Análise e Desenvolvimento de Sistemas e pós-graduação em Inteligência Artificial em andamento. Compartilho em anexo meu currículo profissional detalhado e fico à disposição para conversarmos!\n\nAtenciosamente,\nRenato de França Lima\n(61) 9935-3163 | rfranca.lima@outlook.com`
-                );
-              }
-            } else if (e.target.value === "master") {
-              setSubject(`Candidatura: Analista de Suporte N2/N3`);
-              setBody(
-                `Prezado(a) Recrutador(a),\n\nCompartilho em anexo meu currículo profissional atualizado com foco em Suporte Técnico Avançado (N2/N3), Infraestrutura Corporativa, Microsoft 365, Active Directory e certificações AZ-900 e ITIL 4.\n\nFico à disposição para uma conversa!\n\nAtenciosamente,\nRenato de França Lima\n(61) 9935-3163 | rfranca.lima@outlook.com`
-              );
-            }
-          }}
-        >
-          <option value="master">
-            ⭐ Currículo Base Mais Forte (Nível N2/N3 Oficial - Padrão Otimizado)
-          </option>
-          {availableApplications.map((app) => (
-            <option key={app.id} value={app.id}>
-              🎯 CV Personalizado: {app.jobs?.title || "Vaga"} - {app.jobs?.companies?.name || "Empresa"} (Match: {app.match_overall || 85}%)
-            </option>
-          ))}
-        </select>
-      </FormGroup>
-
-      <AttachmentBadge>
-        <Paperclip size={16} />
-        <div>
-          <div><strong>Anexo Selecionado:</strong> {activeAttachment.fileName}</div>
-          <div style={{ fontSize: "0.75rem", color: "#555" }}>{activeAttachment.label}</div>
-        </div>
-      </AttachmentBadge>
-
+    <CardStl>
+      <h2><Mail size={22} /> Candidatura pelo Outlook</h2>
+      {clientId ? (
+        <button type="button" onClick={connect} disabled={isBusy}>
+          {outlook ? "Trocar conta Outlook" : "Conectar Outlook"}
+        </button>
+      ) : <p>O envio pelo Outlook precisa ser configurado pelo administrador.</p>}
+      {outlook && <p>Conta remetente: {outlook.account?.username}</p>}
       <form onSubmit={handleSend} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <FormGroup>
-          <label>Destinatário (E-mail do RH / Recrutador) *</label>
-          <input
-            type="email"
-            placeholder="recrutador@empresa.com.br"
-            value={toEmail}
-            onChange={(e) => setToEmail(e.target.value)}
-            required
-          />
-        </FormGroup>
-
-        <FormGroup>
-          <label>Assunto</label>
-          <input
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            required
-          />
-        </FormGroup>
-
-        <FormGroup>
-          <label>Mensagem</label>
-          <textarea
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            rows={5}
-            required
-          />
-        </FormGroup>
-
-        <SubmitButton type="submit" disabled={isSending}>
-          <Send size={16} />
-          {isSending ? "Disparando via Outlook..." : "Enviar Candidatura com Anexo"}
-        </SubmitButton>
+        <FormGroupStl>
+          <label htmlFor="email-resume">Currículo a anexar</label>
+          <select id="email-resume" value={attachment} disabled={isBusy} onChange={(event) => {
+            const next = applications.find((app) => app.id === event.target.value);
+            setAttachment(event.target.value);
+            setSubject(subjectFor(next));
+            setBody(defaultMessage(candidateName, next));
+          }}>
+            <option value="master">Perfil Mestre</option>
+            {applications.map((app) => (
+              <option key={app.id} value={app.id}>{app.jobs?.title ?? "Candidatura"} · {app.jobs?.companies?.name ?? "Empresa"}</option>
+            ))}
+          </select>
+        </FormGroupStl>
+        <AttachmentBadgeStl><Paperclip size={16} /> {attachmentLabel} · curriculo.pdf</AttachmentBadgeStl>
+        <FormGroupStl>
+          <label htmlFor="email-recipient">Destinatário indicado na vaga</label>
+          <input id="email-recipient" type="email" value={toEmail} disabled={isBusy} onChange={(event) => setToEmail(event.target.value)} required />
+        </FormGroupStl>
+        <FormGroupStl>
+          <label htmlFor="email-subject">Assunto</label>
+          <input id="email-subject" value={subject} disabled={isBusy} onChange={(event) => setSubject(event.target.value)} required />
+        </FormGroupStl>
+        <FormGroupStl>
+          <label htmlFor="email-message">Mensagem</label>
+          <textarea id="email-message" value={body} disabled={isBusy} onChange={(event) => setBody(event.target.value)} rows={5} required />
+        </FormGroupStl>
+        <SubmitButtonStl type="submit" disabled={isBusy || !outlook}>
+          <Send size={16} /> Enviar candidatura com anexo
+        </SubmitButtonStl>
       </form>
-
-      {isSuccess && (
-        <div style={{ display: "flex", alignItems: "center", gap: 8, color: "#2e7d32", fontSize: "0.88rem", fontWeight: 600 }}>
-          <CheckCircle2 size={18} />
-          <span>E-mail enviado e registrado no CRM com sucesso!</span>
-        </div>
-      )}
-    </Card>
+    </CardStl>
   );
-};
+}

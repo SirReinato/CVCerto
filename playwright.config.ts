@@ -18,6 +18,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "npm run dev -- --port 5179",
+    env: { VITE_MICROSOFT_CLIENT_ID: "00000000-0000-4000-8000-000000000001" },
     url: "http://localhost:5179",
     reuseExistingServer: false,
     timeout: 120000,

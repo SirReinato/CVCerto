@@ -219,10 +219,11 @@ export async function filterAndDeduplicateCandidates(
     if (!isSafeHttpUrl(job.sourceUrl)) continue;
     if (!isPortugueseJob(job.title, job.summarySnippet)) continue;
 
-    const workModel = classifyWorkModel(job.locationRaw, job.title, job.summarySnippet);
+    const isBrasiliaDf = detectBrasiliaDf(job.locationRaw, job.title, job.summarySnippet);
+    const detectedWorkModel = classifyWorkModel(job.locationRaw, job.title, job.summarySnippet);
+    const workModel: WorkModel | null = detectedWorkModel ?? (isBrasiliaDf ? "presencial" : null);
     if (!workModel) continue;
 
-    const isBrasiliaDf = detectBrasiliaDf(job.locationRaw, job.title, job.summarySnippet);
     if (workModel !== "remoto" && !isBrasiliaDf) continue;
 
     const fingerprint = await computeFingerprint(

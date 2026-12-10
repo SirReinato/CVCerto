@@ -416,9 +416,9 @@ export const Home: React.FC = () => {
           <DashboardMetrics applications={applications} />
         ) : currentTab === "email" && isSupervisor ? (
           <EmailSenderModal
-            userId={user?.id || ""}
             candidateName={masterResume.personalInfo.fullName.replace(/\s+/g, " ").trim()}
             masterProfile={masterResume}
+            template={resumeTemplate}
             availableApplications={applications}
             selectedApp={selectedAppForEmail}
             onSent={() => setCurrentTab("kanban")}

@@ -1,7 +1,9 @@
-import { createElement, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useToast } from "../../context/ToastContext";
 import type { ResumeData } from "../../domain/entities/Resume";
 import type { ResumeTemplateType } from "../templates/ResumePDFTemplate";
+
+import { renderResumePdf } from "../templates/renderResumePdf";
 
 export function useResumePdfDownload() {
   const { showError } = useToast();
@@ -13,11 +15,8 @@ export function useResumePdfDownload() {
     running.current = true;
     setIsGenerating(true);
     try {
-      const [resume, { pdf }, { ResumePDFTemplate }] = await Promise.all([
-        loadResume(), import("@react-pdf/renderer"), import("../templates/ResumePDFTemplate"),
-      ]);
-      const documentElement = createElement(ResumePDFTemplate, { data: resume, template });
-      const blob = await pdf(documentElement as Parameters<typeof pdf>[0]).toBlob();
+      const resume = await loadResume();
+      const blob = await renderResumePdf(resume, template);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;

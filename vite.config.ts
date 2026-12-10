@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+import { fileURLToPath } from "node:url";
 
 export default defineConfig({
   resolve: {
@@ -99,6 +100,12 @@ export default defineConfig({
     }),
   ],
   build: {
+    rollupOptions: {
+      input: {
+        app: fileURLToPath(new URL("./index.html", import.meta.url)),
+        outlook: fileURLToPath(new URL("./outlook-redirect.html", import.meta.url)),
+      },
+    },
     chunkSizeWarningLimit: 1200,
   },
 });

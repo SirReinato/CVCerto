@@ -19,7 +19,7 @@ export interface NormalizedCandidateJob {
 }
 
 export interface JobFetchOptions {
-  keywords?: string;
+  keywords: string;
   page?: number;
   resultsPerPage?: number;
   maxDaysOld?: number;
@@ -28,11 +28,8 @@ export interface JobFetchOptions {
 
 export interface JobSourceAdapter {
   readonly sourceName: string;
-  fetchJobs(options?: JobFetchOptions): Promise<NormalizedCandidateJob[]>;
+  fetchJobs(options: JobFetchOptions): Promise<NormalizedCandidateJob[]>;
 }
-
-export const DEFAULT_AI_KEYWORDS =
-  "inteligencia artificial IA LLM agente agentes generativa prompt machine learning langchain openai gemini";
 
 interface AdzunaRawJob {
   id?: string | number;
@@ -67,7 +64,7 @@ function cleanText(raw: string | undefined): string {
 export class AdzunaBrAdapter implements JobSourceAdapter {
   readonly sourceName = "adzuna_br";
 
-  async fetchJobs(options: JobFetchOptions = {}): Promise<NormalizedCandidateJob[]> {
+  async fetchJobs(options: JobFetchOptions): Promise<NormalizedCandidateJob[]> {
     const appId = Deno.env.get("ADZUNA_APP_ID");
     const appKey = Deno.env.get("ADZUNA_APP_KEY");
 
@@ -79,12 +76,11 @@ export class AdzunaBrAdapter implements JobSourceAdapter {
     const resultsPerPage = options.resultsPerPage ?? 50;
     const maxDaysOld = options.maxDaysOld ?? 7;
     const timeoutMs = options.timeoutMs ?? 8000;
-    const whatOr = options.keywords ?? DEFAULT_AI_KEYWORDS;
 
     const params = new URLSearchParams({
       app_id: appId,
       app_key: appKey,
-      what_or: whatOr,
+      what: options.keywords,
       sort_by: "date",
       max_days_old: String(maxDaysOld),
       results_per_page: String(resultsPerPage),

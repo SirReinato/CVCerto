@@ -1,75 +1,44 @@
-import { supabase } from "../supabase/client";
-
-export interface SendMailParams {
-  userId: string;
-  applicationId?: string;
-  resumeVersionId?: string;
+interface SendMailParams {
   toEmail: string;
   subject: string;
   body: string;
-  pdfBase64?: string;
-  fileName?: string;
+  pdfBase64: string;
+  fileName: string;
 }
 
-export const OutlookGraphMailService = {
-  /**
-   * Envia o currículo PDF diretamente pela conta Outlook do usuário via Microsoft Graph
-   */
-  async sendResumeEmail(params: SendMailParams) {
-    // 1. Tenta invocar a Edge Function ms-send-mail
-    const { data, error } = await supabase.functions.invoke("ms-send-mail", {
-      body: params,
+export async function sendGraphResume(token: string, params: SendMailParams, request = fetch) {
+  let response: Response;
+  try {
+    response = await request("https://graph.microsoft.com/v1.0/me/sendMail", {
+      method: "POST",
+      redirect: "error",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(25_000),
+      body: JSON.stringify({
+        message: {
+          subject: params.subject,
+          body: { contentType: "Text", content: params.body },
+          toRecipients: [{ emailAddress: { address: params.toEmail } }],
+          attachments: [{
+            "@odata.type": "#microsoft.graph.fileAttachment",
+            name: params.fileName,
+            contentType: "application/pdf",
+            contentBytes: params.pdfBase64,
+          }],
+        },
+      }),
     });
+  } catch {
+    throw new Error("O aceite não pôde ser verificado. Confira os Itens Enviados do Outlook antes de tentar novamente.");
+  }
 
-    if (error) {
-      console.warn(
-        "[OutlookGraphMailService] Edge Function ms-send-mail não configurada ou local. Registrando envio simulado em email_logs:",
-        error
-      );
-      return this.recordLocalLog(params, "simulado");
-    }
-
-    return data;
-  },
-
-  /**
-   * Registra log de envio na tabela email_logs do Supabase
-   */
-  async recordLocalLog(params: SendMailParams, status: "enviado" | "simulado" | "erro", errorMsg?: string) {
-    const { data, error } = await supabase.from("email_logs").insert({
-      user_id: params.userId,
-      application_id: params.applicationId || null,
-      resume_version_id: params.resumeVersionId || null,
-      to_email: params.toEmail,
-      subject: params.subject,
-      body: params.body,
-      status: status,
-      error: errorMsg || null,
-      graph_message_id: `graph_${Date.now()}`,
-    } as any).select().single();
-
-    if (error) {
-      console.error("[OutlookGraphMailService] Erro ao gravar email_logs:", error);
-    }
-
-    return data;
-  },
-
-  /**
-   * Lista histórico de e-mails enviados pelo usuário
-   */
-  async listEmailLogs(userId: string) {
-    const { data, error } = await supabase
-      .from("email_logs")
-      .select("*")
-      .eq("user_id", userId)
-      .order("sent_at", { ascending: false });
-
-    if (error) {
-      console.error("[OutlookGraphMailService] Erro ao listar logs:", error);
-      return [];
-    }
-
-    return data;
-  },
-};
+  if (response.status === 202) return;
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("O Outlook recusou a autorização. Conecte a conta novamente e confirme a permissão de envio.");
+  }
+  if (response.status === 429) throw new Error("O Outlook limitou os envios. Aguarde antes de tentar novamente.");
+  if (response.status >= 500 || response.status === 408 || response.ok) {
+    throw new Error("O aceite não pôde ser verificado. Confira os Itens Enviados do Outlook antes de tentar novamente.");
+  }
+  throw new Error(`O Outlook recusou o envio (HTTP ${response.status}).`);
+}
