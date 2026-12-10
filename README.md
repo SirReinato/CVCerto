@@ -30,6 +30,8 @@ Em **Visualizar Currículo**, selecione **Dev** na barra da prévia ou **Dev · 
 
 A aba **Portais de Vagas** inclui o **Radar Diário de Vagas IA**, exclusivo do supervisor. Para perfis técnicos, o Radar busca vagas de desenvolvimento júnior e pleno, Azure e cloud, suporte e infraestrutura, usando o Perfil Mestre para escolher termos e avaliar aderência. Cada frente tem espaço reservado na triagem Gemini de até 12 anúncios. A busca inclui vagas remotas ou com localização indicada em Brasília-DF. Menções ao atendimento remoto contam como atividade da vaga. As vagas podem ser levadas ao analisador ou salvas no CRM como rascunho.
 
+A frente Azure/cloud prioriza vagas de entrada, suporte e operações. Com fundamentos de Azure no perfil, a busca também inclui serviços próximos ao AI-200, como Azure Monitor e Azure Functions. Essa cobertura serve para descobrir oportunidades de transição.
+
 ## Candidatura pelo Outlook
 
 1. No Microsoft Entra, registre um aplicativo que aceite os tipos de conta Outlook usados pela equipe. Habilite a permissão delegada Microsoft Graph `Mail.Send`.

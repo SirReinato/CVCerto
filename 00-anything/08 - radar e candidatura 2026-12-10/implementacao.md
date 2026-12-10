@@ -10,3 +10,9 @@ O Linear já retornou limite de issues na análise. Este roteiro é copiável. A
 1. Em `radarSearch.ts` e `adapters/JobSourceAdapter.ts`, abrir consultas nacionais e locais por frente, dedicar espaço a desenvolvimento, cloud e suporte e validar a presença das três no lote de triagem.
 2. Em `filters/deterministicFilter.ts` e `DailyAiJobsRadar.tsx`, exigir evidência de modalidade e localização para exibir anúncios novos e históricos. Cobrir acesso remoto, atendimento remoto e semelhanças de nomes de cidades nas regressões.
 3. Publicar a Edge e o frontend e rerodar somente a execução do supervisor que solicitou a validação. Verificar os anúncios completos quando a modalidade ou a localidade forem conflitantes.
+
+## Refinamento de Azure e cloud
+
+1. Em `radarSearch.ts`, direcionar as consultas a suporte, operações e cloud júnior. Reservar o uso de sinais próximos ao AI-200 para candidatos com sinais de Azure no Perfil Mestre.
+2. Em `index.ts`, orientar a avaliação a distinguir fundamentos de experiência prática e a tratar o AI-200 como direção de estudos. Validar no Playwright a prioridade de suporte em relação a funções avançadas.
+3. Publicar a Edge, reexecutar somente a conta solicitante e comparar os anúncios retornados com a experiência comprovada e com a modalidade indicada na vaga.

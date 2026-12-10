@@ -46,7 +46,7 @@ test("reserva espaço para desenvolvimento, cloud e suporte", () => {
   const sample = [
     ...Array.from({ length: 8 }, (_, index) => ({ title: `Analista de Suporte ${index}`, summarySnippet: "Microsoft 365" })),
     { title: "Pessoa Desenvolvedora Front-end Júnior", summarySnippet: "React" },
-    { title: "Analista Cloud Azure Pleno", summarySnippet: "Azure" },
+    { title: "Analista de Suporte Cloud Azure Pleno", summarySnippet: "Azure" },
   ];
   expect(search.selectBatch(sample, 6).map(({ title }) => title)).toEqual(expect.arrayContaining([
     sample[8].title, sample[9].title,
@@ -61,4 +61,23 @@ test("distingue modalidade de atividade remota e exige localização explícita"
   expect(classifyWorkModel("Brasil", "Analista de infraestrutura", "Modelo de trabalho: não remoto.")).toBeNull();
   expect(detectBrasiliaDf("Guarulhos, São Paulo", "Analista de suporte", "Equipe nacional com clientes em Brasília.")).toBe(false);
   expect(detectBrasiliaDf("Salvador, Bahia", "Analista de Suporte", "Oportunidade para Analista de Suporte de TI - Brasília/DF.")).toBe(true);
+});
+
+test("prioriza suporte Azure, inclui funções próximas do AI-200 e mantém certificações factuais", () => {
+  const radar = buildRadarSearch([
+    { type: "experience", data: { role: "Analista de Suporte", activities: ["Incidentes Microsoft 365"] } },
+    { type: "certification", data: { name: "AZ-900", statusOrYear: "Concluído" } },
+  ]);
+  expect(radar.queries).toEqual(expect.arrayContaining(["suporte azure", "azure functions", "cloud junior"]));
+  expect(JSON.stringify(radar.facts)).not.toContain("AI-200");
+
+  const entry = { title: "Cloud Support Engineer Jr", summarySnippet: "Triagem de incidentes e Azure Monitor" };
+  const adjacent = { title: "Desenvolvedor Backend Júnior", summarySnippet: "Azure Functions e Service Bus em projetos de IA" };
+  const advanced = { title: "DevOps", summarySnippet: "Liderar migração Kubernetes de produção e arquitetura de nuvem" };
+  const experienced = { title: "Analista Cloud Júnior", summarySnippet: "Obrigatório 5 anos de experiência com Azure" };
+  const result = radar.selectBatch([advanced, experienced, adjacent, entry], 12);
+  expect(result).toContain(entry);
+  expect(result).toContain(adjacent);
+  expect(result).not.toContain(advanced);
+  expect(result.indexOf(entry)).toBeLessThan(result.indexOf(experienced));
 });

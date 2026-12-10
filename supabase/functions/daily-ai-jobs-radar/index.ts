@@ -184,6 +184,10 @@ Não reduza a nota por uma frente habilitada divergir do título atual do candid
 Use projetos, formação e atividades comprovadas como evidência para desenvolvimento júnior/pleno,
 sem inferir atuação profissional ou tempo de experiência não registrados. Certificações introdutórias
 em cloud comprovam fundamentos. Requisitos de operação avançada exigem evidência adicional.
+Na frente Azure, dê prioridade a funções de entrada ou suporte com atividades de incidentes,
+monitoramento ou sustentação. Vagas com Azure Functions, mensageria, contêineres e serviços de dados
+para IA podem indicar uma transição. Interesse nessa trilha não comprova certificação AI-200
+nem experiência com qualquer serviço Azure que não esteja evidenciado nos fatos.
 FRENTES HABILITADAS:
 ${JSON.stringify(search.requestedTracks)}
 CARGO-ALVO E TERMOS DO PERFIL MESTRE:
@@ -218,7 +222,7 @@ ${JSON.stringify(
 }
 
 serve(async (req: Request) => {
-  const timing = aiTimings(req, "daily-ai-jobs-radar", "v3");
+  const timing = aiTimings(req, "daily-ai-jobs-radar", "v4");
   const response = await handleRequest(req, timing);
   if (req.method !== "OPTIONS") timing.finish(response.status);
   return response;
