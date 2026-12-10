@@ -69,6 +69,7 @@ test("prioriza suporte Azure, inclui funções próximas do AI-200 e mantém cer
     { type: "certification", data: { name: "AZ-900", statusOrYear: "Concluído" } },
   ]);
   expect(radar.queries).toEqual(expect.arrayContaining(["suporte azure", "azure functions", "cloud junior"]));
+  expect(radar.searches).toContainEqual({ keywords: "azure", where: "Brasília", maxDaysOld: 30 });
   expect(JSON.stringify(radar.facts)).not.toContain("AI-200");
 
   const entry = { title: "Cloud Support Engineer Jr", summarySnippet: "Triagem de incidentes e Azure Monitor" };

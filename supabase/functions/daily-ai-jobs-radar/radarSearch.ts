@@ -66,14 +66,14 @@ export function buildRadarSearch(rows: MasterFactRow[]) {
   const cloudSearches = [
     { keywords: "cloud junior", remote: true },
     { keywords: "cloud support", remote: true },
-    { keywords: "suporte cloud", where: "Brasília" },
+    { keywords: "cloud", where: "Brasília" },
     ...(hasAzureSignal ? [
       { keywords: "suporte azure", remote: true },
       { keywords: "azure functions", remote: true },
       { keywords: "azure monitor", remote: true },
       { keywords: "azure", where: "Brasília" },
-    ] : [{ keywords: "cloud", where: "Brasília" }]),
-  ];
+    ] : []),
+  ].map((search) => ({ ...search, maxDaysOld: 30 }));
   const searchFilters = terms.length && hasTechSignal ? [
     { keywords: frontend, remote: true },
     { keywords: "desenvolvedor full stack", remote: true },
@@ -113,7 +113,9 @@ export function buildRadarSearch(rows: MasterFactRow[]) {
       const title = normalizeText(job.title);
       const summary = normalizeText(job.summarySnippet);
       const baseTrack = getTrack(title);
-      const cloudSupport = baseTrack === "support" && (cloudResponsibilities.test(summary) || azureServices.test(summary));
+      const operationalAzure = /\bazure\b/.test(summary.replace(/\bazure devops\b/g, ""));
+      const cloudSupport = baseTrack === "support" && (cloudResponsibilities.test(summary)
+        || azureServices.test(summary) || (juniorTitle.test(title) && operationalAzure));
       const azureDevelopment = baseTrack === "development" && juniorTitle.test(title) && azureServices.test(summary);
       const track = cloudSupport || azureDevelopment ? "cloud" : baseTrack;
       if (!track) continue;

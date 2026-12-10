@@ -396,7 +396,7 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
       ...options,
       page: 1,
       resultsPerPage: 50,
-      maxDaysOld: 14,
+      maxDaysOld: "maxDaysOld" in options ? options.maxDaysOld : 14,
       timeoutMs: 8000,
     }))));
     const rawCandidates = queryResults.flatMap((result) => result.status === "fulfilled" ? result.value : []);
