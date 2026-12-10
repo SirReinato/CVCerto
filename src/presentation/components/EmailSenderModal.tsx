@@ -19,7 +19,7 @@ interface EmailSenderModalProps {
 }
 
 const CardStl = styled.div`
-  background-color: #ffffff;
+  background-color: ${({ theme }) => theme.colors.surface};
   border-radius: 8px;
   padding: 24px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
@@ -36,21 +36,21 @@ const FormGroupStl = styled.div`
   label {
     font-size: 0.82rem;
     font-weight: 600;
-    color: #333333;
+    color: ${({ theme }) => theme.colors.textPrimary};
   }
 
   input,
   select,
   textarea {
     padding: 10px 12px;
-    border: 1px solid #d0d0d0;
+    border: 1px solid ${({ theme }) => theme.colors.border};
     border-radius: 6px;
     font-size: 0.88rem;
     outline: none;
     font-family: inherit;
 
     &:focus {
-      border-color: #1e1e1e;
+      border-color: ${({ theme }) => theme.colors.primary};
     }
   }
 
@@ -65,8 +65,8 @@ const SubmitButtonStl = styled.button`
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background-color: #0078d4; // Microsoft Outlook Blue
-  color: #ffffff;
+  background-color: ${({ theme }) => theme.buttons.primary.background};
+  color: ${({ theme }) => theme.buttons.primary.color};
   padding: 12px 24px;
   border-radius: 6px;
   font-weight: 600;
@@ -77,7 +77,7 @@ const SubmitButtonStl = styled.button`
   width: fit-content;
 
   &:hover {
-    background-color: #106ebe;
+    background-color: ${({ theme }) => theme.buttons.primary.hoverBackground};
   }
 
   &:disabled {
@@ -90,14 +90,14 @@ const AttachmentBadgeStl = styled.div`
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: #f0f4f8;
-  color: #0078d4;
+  background-color: ${({ theme }) => theme.colors.surfaceAlt};
+  color: ${({ theme }) => theme.colors.textPrimary};
   padding: 8px 12px;
   border-radius: 6px;
   font-size: 0.82rem;
   font-weight: 600;
   width: 100%;
-  border: 1px dashed #b3d7ff;
+  border: 1px dashed ${({ theme }) => theme.colors.border};
 `;
 
 function defaultMessage(candidateName: string, app?: ApplicationItem | null) {
