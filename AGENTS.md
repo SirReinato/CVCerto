@@ -520,3 +520,4 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 | 2026-12-02 | Agente IA | **SIR-273 (Fase 6 — E2E RBAC/Supervisor, Docs & Graphify):** Atualização de `tests/e2e/radar.spec.ts` com mocks RBAC, criação de `tests/e2e/rbac-supervisor.spec.ts`, deduplicação de `vite.config.ts` (`dedupe`), limpeza de `.env.example`, atualização de `README.md`, `AGENTS.md` e `npm run graphify`. |
 | 2026-12-07 | Agente IA | Adição do layout Dev com projetos em cartões na prévia e no PDF A4, integração aos seletores, teste Playwright e atualização do README. |
 | 2026-12-07 | Agente IA | Ajuste do espaçamento de nomes no formato legado no cabeçalho da prévia e do PDF Dev, com regressão Playwright. |
+| 2026-12-12 | Agente IA | Ajuste em `ResumeTailoringEngine.ts` para adaptar subtítulo, resumo e sumário ATS entre trilhas Front-End, Back-End e Full-Stack conforme a vaga. |
