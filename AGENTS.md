@@ -213,7 +213,8 @@ CVCerto/
 │   ├── 12 - dossie persistente 2026-12-13/ # Plano de persistência e teste de reabertura
 │   ├── 13 - atualizar dossie manualmente 2026-12-13/ # Plano e validação da atualização sob demanda
 │   ├── 14 - experiencia mobile 2026-12-13/ # Plano e validação em telas estreitas
-│   └── 15 - eslint e react router 2026-12-13/ # Plano e critérios de validação
+│   ├── 15 - eslint e react router 2026-12-13/ # Plano e critérios de validação
+│   └── 16 - auditoria dependencias dev 2026-12-13/ # Plano e critérios de validação
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -444,10 +445,12 @@ O projeto utiliza `playwright.config.ts` apontando para `./tests/e2e`, `baseURL:
 
 | Camada | Ferramenta / Comando | Objetivo | Quando Executar |
 | :--- | :--- | :--- | :--- |
-| **Vulnerabilidades em Dependências** | `npm audit` | Identificar CVEs conhecidas nas dependências de produção | Antes de builds e ao instalar novas libs |
+| **Vulnerabilidades em Dependências** | `npm audit` | Identificar CVEs conhecidas nas dependências de produção e desenvolvimento | Antes de builds e ao instalar novas libs |
 | **Análise Estática de Código (SAST)** | **Semgrep** (`npx semgrep scan --config auto`) | Identificar padrões inseguros (XSS, injeções, tokens expostos) | Ao criar novos formulários, rotas ou integrações |
 | **Higiene de Segredos** | Verificação de `.env` | Garantir que chaves privadas não vazem no bundle client-side | Em qualquer criação/edição de serviços e variáveis |
 | **Segurança de IA / Red Teaming** | **Promptfoo** (`npx promptfoo redteam run`) | Testar prompts contra injeção e vazamento de instruções | Ao alterar prompts em `AiJobAnalysisService` / `analyze-job` |
+
+O `overrides` em `package.json` aplica `glob@^14.0.6` ao `workbox-build` enquanto o Workbox requer a série 11. Ao atualizar o Workbox, reavalie o override com `npm audit` e valide a geração do precache e o carregamento offline.
 
 ### 2. Regras Estritas de Segurança para o Agente (O que NUNCA fazer)
 1. **Zero Segredos no Client-Side**: Nunca insira chaves privadas ou service roles em `src/` ou em variáveis `VITE_`.
@@ -504,6 +507,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-13 | Codex | Atualizadas as ferramentas de desenvolvimento para sanar os alertas npm, com resolução de glob restrita ao Workbox e validação do precache PWA. |
 | 2026-12-13 | Codex | Corrigido o ESLint, separado o hook de notificações do provedor, atualizado o React Router para 7.18.7 e tornado determinístico o teste de orçamento do Gemini. |
 | 2026-12-13 | Codex | Adaptados navegação, currículo, candidaturas, painéis, formulários e dossiê para telas estreitas. Adicionada regressão Playwright com interação por toque e larguras de 320 e 390 px. |
 | 2026-12-13 | Codex | Adicionada a atualização manual do dossiê com os dados atuais e preservação da versão salva durante o processamento ou em caso de falha. |
