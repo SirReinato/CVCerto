@@ -23,7 +23,7 @@ import {
   AiSkillAnalysisService,
   type StructuredSkillResult,
 } from "../../infrastructure/ai/AiSkillAnalysisService";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 import { useAuth } from "../../context/AuthContext";
 
 interface NewSkillViewProps {

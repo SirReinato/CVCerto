@@ -32,7 +32,7 @@ import type { AiQuotaStatus } from "../../domain/entities/UserAccess";
 import type { ResumeTemplateType } from "../templates/ResumePDFTemplate";
 import { devColors, getVisibleDevResume } from "../templates/devResumeLayout";
 import { AtsTextFormatter } from "../../domain/services/AtsTextFormatter";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 import { ResumeDiffModal } from "./ResumeDiffModal";
 
 export type WorkspaceTab =

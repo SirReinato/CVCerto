@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../context/useToast";
 
 interface BeforeInstallPromptEvent extends Event {
     prompt: () => Promise<void>;

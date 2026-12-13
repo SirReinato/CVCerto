@@ -20,22 +20,30 @@ test('erro definitivo não tenta outro modelo', async () => {
   assert.equal(calls, 1);
 });
 
-test('ambas as tentativas respeitam o orçamento total e abortam o transporte', async () => {
-  let calls = 0;
-  const keepAlive = setTimeout(() => {}, 1000);
-  try {
-    const result = await generateWithGemini({
-      key: 'mock', parts: [], schema, measure, totalMs: 80, attemptMs: 20,
-      fetcher: async (_url, { signal }) => {
-        calls++;
-        return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), {once:true}));
-      },
-    });
-    assert.equal(result, null);
-    assert.equal(calls, 2);
-  } finally {
-    clearTimeout(keepAlive);
-  }
+test('limita o timeout da última tentativa ao orçamento total e aborta o transporte', async ({ mock }) => {
+  let elapsed = 0;
+  const attempts = [];
+  mock.method(performance, 'now', () => elapsed);
+  mock.method(AbortSignal, 'timeout', (timeout) => {
+    const controller = new AbortController();
+    attempts.push({ timeout, controller });
+    return controller.signal;
+  });
+
+  const result = await generateWithGemini({
+    key: 'mock', parts: [], schema, measure, totalMs: 100, attemptMs: 75,
+    fetcher: (_url, { signal }) => new Promise((_, reject) => {
+      const { timeout, controller } = attempts.at(-1);
+      assert.equal(signal, controller.signal);
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      elapsed += timeout;
+      controller.abort(new DOMException('Tempo esgotado', 'TimeoutError'));
+    }),
+  });
+
+  assert.equal(result, null);
+  assert.deepEqual(attempts.map(({ timeout }) => timeout), [75, 25]);
+  assert.ok(attempts.every(({ controller }) => controller.signal.aborted));
 });
 
 test('resposta fora do contrato não é entregue', async () => {

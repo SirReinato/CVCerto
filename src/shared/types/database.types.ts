@@ -110,6 +110,26 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['master_facts']['Insert']>;
         Relationships: [];
       };
+      companies: {
+        Row: {
+          id: string;
+          user_id: string;
+          name: string;
+          website: string | null;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          name: string;
+          website?: string | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database['public']['Tables']['companies']['Insert']>;
+        Relationships: [];
+      };
       jobs: {
         Row: {
           id: string;

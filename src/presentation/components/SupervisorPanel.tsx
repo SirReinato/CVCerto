@@ -13,7 +13,7 @@ import {
 import { SupervisorRepository } from "../../infrastructure/supabase/SupervisorRepository";
 import type { SupervisorUserItem } from "../../domain/entities/UserAccess";
 import { useAuth } from "../../context/AuthContext";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 
 const PanelContainerStl = styled.div`
   display: flex;

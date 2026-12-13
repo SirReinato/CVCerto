@@ -130,7 +130,7 @@ O **CVCerto** é uma Single Page Application (SPA) e Progressive Web App (PWA) d
 | **Build & Dev Tool** | **Vite** (`v8.x`) + `vite-plugin-pwa` | ESM nativo, code-splitting e suporte offline/PWA |
 | **Linguagem** | **TypeScript** (`~6.0.2`) | Tipagem estrita (`tsconfig.app.json`) + validação runtime com `zod` |
 | **UI Framework** | **React** (`19.x`) | Componentes funcionais, `Suspense`, `lazy` e hooks nativos |
-| **Roteamento** | **react-router-dom** (`v7.x`) | `BrowserRouter`, `<Routes>`, `<Route>`, `<ProtectedRoute />` |
+| **Roteamento** | **react-router-dom** (`^7.18.7`) | `BrowserRouter`, `<Routes>`, `<Route>`, `<ProtectedRoute />` |
 | **Estilização** | **styled-components** (`v6.x`) | **REGRA ESTRITA: ZERO CSS DENTRO DE `src/`**. Não utilize arquivos `.css`, `.scss` ou módulos CSS dentro de `src/`. Todo reset, tipografia, temas e estilizações locais vêm exclusivamente via `styled-components` (`createGlobalStyle`, `ThemeProvider` e componentes estilizados). |
 | **Nomenclatura de Estilos** | **Sufixo `Stl` Obrigatório** | Todo styled-component novo ou refatorado DEVE terminar obrigatoriamente com o sufixo `Stl` (ex.: `ConteinerGeralStl`, `CardVagaStl`). *(Nota: componentes legados anteriores à adoção desta regra devem ser migrados progressivamente para o sufixo `Stl` sempre que forem alterados).* |
 | **Backend & Auth** | **Supabase** (`@supabase/supabase-js`) | Auth, PostgreSQL (RLS), Storage e Edge Functions (`supabase/functions/analyze-job`) |
@@ -212,7 +212,8 @@ CVCerto/
 │   ├── 11 - descricao preenchida radar 2026-12-13/ # Plano e critérios de aceitação
 │   ├── 12 - dossie persistente 2026-12-13/ # Plano de persistência e teste de reabertura
 │   ├── 13 - atualizar dossie manualmente 2026-12-13/ # Plano e validação da atualização sob demanda
-│   └── 14 - experiencia mobile 2026-12-13/ # Plano e validação em telas estreitas
+│   ├── 14 - experiencia mobile 2026-12-13/ # Plano e validação em telas estreitas
+│   └── 15 - eslint e react router 2026-12-13/ # Plano e critérios de validação
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -273,7 +274,7 @@ CVCerto/
     ├── App.tsx                # ErrorBoundary + AuthProvider + ToastProvider + ThemeProvider + GlobalStyle + AppRoutes
     ├── assets/                # Imagens e SVGs estáticos
     ├── components/            # Componentes utilitários globais (ex.: InstallAppButton.tsx)
-    ├── context/               # Contextos React globais (AuthContext.tsx, ToastContext.tsx)
+    ├── context/               # Sessão e notificações (AuthContext.tsx, ToastContext.tsx, useToast.ts)
     ├── domain/                # Camada de Domínio (Clean Architecture)
     │   ├── entities/          # Schemas Zod e tipos (Resume.ts, JobAnalysis.ts, DailyJobRadar.ts, UserAccess.ts)
     │   ├── rules/             # Regras puras (FactAntiHallucinationValidator.ts, ResumeTailoringEngine.ts)
@@ -503,6 +504,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-13 | Codex | Corrigido o ESLint, separado o hook de notificações do provedor, atualizado o React Router para 7.18.7 e tornado determinístico o teste de orçamento do Gemini. |
 | 2026-12-13 | Codex | Adaptados navegação, currículo, candidaturas, painéis, formulários e dossiê para telas estreitas. Adicionada regressão Playwright com interação por toque e larguras de 320 e 390 px. |
 | 2026-12-13 | Codex | Adicionada a atualização manual do dossiê com os dados atuais e preservação da versão salva durante o processamento ou em caso de falha. |
 | 2026-12-13 | Codex | Persistidos os dossiês de Dicas & Vaga por candidatura e reaproveitado o resultado após reabrir o CRM. |

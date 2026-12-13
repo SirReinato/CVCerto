@@ -11,7 +11,7 @@ import {
 import { openSideBrowser } from "../../shared/utils/popupLauncher";
 import type { DailyRadarItem, RadarJobDraft } from "../../domain/entities/DailyJobRadar";
 import { DailyAiJobsRadar } from "./DailyAiJobsRadar";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 
 interface JobPortalsViewProps {
   onUpdateJobUrl?: (applicationId: string, url: string) => void;

@@ -84,17 +84,17 @@ export const JobApplicationsRepository = {
         .maybeSingle();
 
       if (company) {
-        companyId = (company as any).id;
+        companyId = company.id;
       } else {
         const { data: newCompany } = await supabase
           .from("companies")
           .insert({
             user_id: params.userId,
             name: params.companyName,
-          } as any)
+          })
           .select("id")
           .single();
-        companyId = (newCompany as any)?.id || null;
+        companyId = newCompany?.id ?? null;
       }
     }
 
@@ -107,8 +107,8 @@ export const JobApplicationsRepository = {
         title: params.jobTitle,
         source_url: params.sourceUrl || null,
         raw_description: params.jobDescription,
-        analysis: params.analysis as any,
-      } as any)
+        analysis: params.analysis,
+      })
       .select("id")
       .single();
 
@@ -121,7 +121,7 @@ export const JobApplicationsRepository = {
       .from("job_applications")
       .insert({
         user_id: params.userId,
-        job_id: (job as any).id,
+        job_id: job.id,
         status: params.status || "curriculo_gerado",
         match_overall: params.analysis?.matchScores.overall || null,
         match_technical: params.analysis?.matchScores.technical || null,
@@ -130,7 +130,7 @@ export const JobApplicationsRepository = {
         salary_range_max: params.salaryMax || null,
         work_model: params.workModel || "hibrido",
         notes: params.notes || null,
-      } as any)
+      })
       .select()
       .single();
 
@@ -208,7 +208,7 @@ export const JobApplicationsRepository = {
    * Atualiza o status da candidatura (o trigger do Supabase salvará no histórico automaticamente)
    */
   async updateStatus(applicationId: string, newStatus: ApplicationStatus) {
-    const { data, error } = await (supabase.from("job_applications") as any)
+    const { data, error } = await supabase.from("job_applications")
       .update({ status: newStatus })
       .eq("id", applicationId)
       .select()
@@ -222,7 +222,7 @@ export const JobApplicationsRepository = {
    * Atualiza anotações, contatos e detalhes da candidatura
    */
   async updateNotes(applicationId: string, notes: string) {
-    const { data, error } = await (supabase.from("job_applications") as any)
+    const { data, error } = await supabase.from("job_applications")
       .update({ notes })
       .eq("id", applicationId)
       .select()

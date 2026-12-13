@@ -22,7 +22,7 @@ import type {
 } from "../../domain/entities/DailyJobRadar";
 import { DailyJobRadarRepository } from "../../infrastructure/supabase/DailyJobRadarRepository";
 import { isSafeHttpUrl, openSideBrowser } from "../../shared/utils/popupLauncher";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 import {
   getRadarWorkLocation,
   RADAR_REMOTE_SNIPPET_LENGTH,

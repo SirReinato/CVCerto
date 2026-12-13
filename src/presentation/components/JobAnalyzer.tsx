@@ -8,7 +8,7 @@ import type { RadarJobDraft } from "../../domain/entities/DailyJobRadar";
 import type { WorkModel } from "../../shared/types/database.types";
 import { AiJobAnalysisService } from "../../infrastructure/ai/AiJobAnalysisService";
 import { ResumeTailoringEngine, type TailoredResumeResult } from "../../domain/rules/ResumeTailoringEngine";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 import { useAuth } from "../../context/AuthContext";
 import { ProfileReadinessBanner } from "./ProfileReadinessBanner";
 import { isSafeHttpUrl } from "../../shared/utils/popupLauncher";

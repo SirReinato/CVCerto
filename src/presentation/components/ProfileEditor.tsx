@@ -1,7 +1,14 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import styled from "styled-components";
 import { Plus, Trash2, Save, User, Briefcase, GraduationCap, Award, FolderGit2 } from "lucide-react";
-import type { ResumeData, Experience, Education, Certification, Project } from "../../domain/entities/Resume";
+import {
+  CertificationSchema,
+  type Certification,
+  type Education,
+  type Experience,
+  type Project,
+  type ResumeData,
+} from "../../domain/entities/Resume";
 
 interface ProfileEditorProps {
   data: ResumeData;
@@ -194,10 +201,12 @@ const SaveFloatingBarStl = styled.div`
 
 export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSaving }) => {
   const [profile, setProfile] = useState<ResumeData>(() => normalizeProfile(data));
+  const [previousData, setPreviousData] = useState(data);
 
-  useEffect(() => {
+  if (data !== previousData) {
+    setPreviousData(data);
     setProfile(normalizeProfile(data));
-  }, [data]);
+  }
 
   const handlePersonalChange = (field: keyof ResumeData["personalInfo"], value: string) => {
     setProfile((prev) => ({
@@ -218,7 +227,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
     setProfile((prev) => ({ ...prev, experiences: [newExp, ...prev.experiences] }));
   };
 
-  const handleUpdateExperience = (id: string, field: keyof Experience, value: any) => {
+  const handleUpdateExperience = <Field extends keyof Experience>(id: string, field: Field, value: Experience[Field]) => {
     setProfile((prev) => ({
       ...prev,
       experiences: prev.experiences.map((exp) => (exp.id === id ? { ...exp, [field]: value } : exp)),
@@ -524,14 +533,16 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
                 <label>Categoria</label>
                 <select
                   value={cert.category}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    const category = CertificationSchema.shape.category.safeParse(e.currentTarget.value);
+                    if (!category.success) return;
                     setProfile((prev) => ({
                       ...prev,
                       certifications: prev.certifications.map((it) =>
-                        it.id === cert.id ? { ...it, category: e.target.value as any } : it
+                        it.id === cert.id ? { ...it, category: category.data } : it
                       ),
-                    }))
-                  }
+                    }));
+                  }}
                   style={{
                     padding: "8px 10px",
                     border: "1px solid #d0d0d0",

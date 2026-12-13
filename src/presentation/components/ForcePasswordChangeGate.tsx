@@ -3,7 +3,7 @@ import styled from "styled-components";
 import { KeyRound, LogOut, ShieldCheck } from "lucide-react";
 import { supabase } from "../../infrastructure/supabase/client";
 import { useAuth } from "../../context/AuthContext";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 
 const GateContainerStl = styled.div`
   min-height: 100vh;

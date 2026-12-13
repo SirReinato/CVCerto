@@ -19,7 +19,7 @@ import type { ApplicationStatus } from "../../shared/types/database.types";
 import { JobApplicationsRepository, type ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
 import type { ResumeData } from "../../domain/entities/Resume";
 import { InterviewPrepModal } from "./InterviewPrepModal";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 import { openSideBrowser } from "../../shared/utils/popupLauncher";
 
 interface ApplicationsKanbanProps {
@@ -647,7 +647,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                   {/* Botão de Navegador Lateral / Portal da Vaga */}
                   {(() => {
                     const jobUrl =
-                      (app.jobs as any)?.source_url ||
+                      app.jobs?.source_url ||
                       app.jobs?.raw_description?.match(/https?:\/\/[^\s]+/)?.[0] ||
                       null;
 

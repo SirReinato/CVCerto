@@ -5,7 +5,7 @@ import { Mail, Send, Paperclip } from "lucide-react";
 import { sendGraphResume } from "../../infrastructure/mail/OutlookGraphMailService";
 import type { ResumeData } from "../../domain/entities/Resume";
 import { JobApplicationsRepository, type ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
-import { useToast } from "../../context/ToastContext";
+import { useToast } from "../../context/useToast";
 import { renderResumePdf } from "../templates/renderResumePdf";
 import { jobResumeTemplate } from "../templates/jobResumeTemplate";
 import { resumePdfFilename } from "../../shared/utils/resumeName";

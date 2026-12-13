@@ -21,12 +21,15 @@ export const ResumeVersionsRepository = {
       user_id: params.userId,
       application_id: params.applicationId || null,
       version: params.version || 1,
-      content: params.content as any,
+      content: params.content,
       ats_score: params.atsScore || null,
-      validation_report: params.validationReport as any,
+      validation_report: {
+        ...params.validationReport,
+        issues: params.validationReport.issues.map(issue => ({ ...issue })),
+      },
       status: "aprovado",
       was_sent: false,
-    } as any).select().single();
+    }).select().single();
 
     if (error) {
       console.error("[ResumeVersionsRepository] Erro ao salvar versão:", error);

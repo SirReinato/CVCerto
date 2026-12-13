@@ -1,6 +1,6 @@
 import React, { useState, useEffect, Suspense, lazy } from "react";
 import { useAuth } from "../context/AuthContext";
-import { useToast } from "../context/ToastContext";
+import { useToast } from "../context/useToast";
 import {
   MasterProfileRepository,
   createEmptyProfile,
@@ -275,7 +275,7 @@ export const Home: React.FC = () => {
 
     if (user?.id) {
       try {
-        const created: any = await JobApplicationsRepository.createApplication({
+        const created = await JobApplicationsRepository.createApplication({
           userId: user.id,
           jobTitle: jobDetails?.jobTitle || "Vaga em Análise",
           companyName: jobDetails?.companyName || "Empresa Cadastrada",
