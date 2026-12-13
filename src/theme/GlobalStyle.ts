@@ -100,6 +100,51 @@ export const GlobalStyle = createGlobalStyle`
             }
             html {
                 scroll-behavior: smooth;
+                --mobile-gutter: 12px;
+                --mobile-nav-offset: calc(62px + env(safe-area-inset-bottom));
+            }
+
+            :focus-visible {
+                outline: 2px solid #2563eb;
+                outline-offset: 3px;
+            }
+
+            @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+                html {
+                    scroll-padding-block: 64px calc(var(--mobile-nav-offset) + 12px);
+                }
+
+                body {
+                    font-family: system-ui, sans-serif;
+                    line-height: 1.45;
+                    overflow-wrap: anywhere;
+                }
+
+                #root :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="hidden"]), textarea, select) {
+                    min-width: 0;
+                    max-width: 100%;
+                    font-size: 1rem;
+                }
+
+                button, select, summary {
+                    min-height: 44px;
+                }
+
+                button:is([aria-label], [title]) {
+                    min-width: 44px;
+                }
+
+                img, video, iframe {
+                    max-width: 100%;
+                }
+            }
+
+            @media (prefers-reduced-motion: reduce) {
+                html { scroll-behavior: auto; }
+                *, *::before, *::after {
+                    animation-duration: 0.01ms !important;
+                    transition-duration: 0.01ms !important;
+                }
             }
 
             article,

@@ -59,6 +59,11 @@ const RadarSectionStl = styled.section`
   display: flex;
   flex-direction: column;
   gap: 16px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 12px;
+    min-width: 0;
+  }
 `;
 
 const RadarHeaderStl = styled.div`
@@ -171,7 +176,7 @@ const RadarNoticeStl = styled.div<{ $variant?: "info" | "warning" | "danger" }>`
     align-items: center;
     gap: 8px;
     flex: 1;
-    min-width: 240px;
+    min-width: 0;
   }
 `;
 
@@ -208,7 +213,7 @@ const FilterChipStl = styled.button<{ $active: boolean }>`
 
 const RadarGridStl = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
   gap: 14px;
 
   @media (max-width: 480px) {
@@ -287,6 +292,11 @@ const ScorePillStl = styled.div<{ $score: number }>`
     color: ${(props) =>
       props.$score >= 70 ? "#15803d" : props.$score >= 50 ? "#b45309" : "#475569"};
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    min-width: 0;
+    padding: 6px;
+  }
 `;
 
 const SnippetTextStl = styled.p`
@@ -332,6 +342,13 @@ const CardActionsStl = styled.div`
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    button { padding: 6px; line-height: 1.25; }
+    svg { flex-shrink: 0; }
+  }
 `;
 
 const ActionButtonStl = styled.button<{
@@ -658,6 +675,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
               <FilterChipStl
                 type="button"
                 $active={activeFilter === "all"}
+                aria-pressed={activeFilter === "all"}
                 onClick={() => setActiveFilter("all")}
               >
                 Todas ({items.length})
@@ -665,6 +683,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
               <FilterChipStl
                 type="button"
                 $active={activeFilter === "today"}
+                aria-pressed={activeFilter === "today"}
                 onClick={() => setActiveFilter("today")}
               >
                 Hoje ({todayRun ? items.filter((i) => i.run_id === todayRun.id).length : 0})
@@ -672,6 +691,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
               <FilterChipStl
                 type="button"
                 $active={activeFilter === "aderente"}
+                aria-pressed={activeFilter === "aderente"}
                 onClick={() => setActiveFilter("aderente")}
               >
                 Aderentes ({items.filter((i) => i.fit_category === "aderente").length})
@@ -679,6 +699,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
               <FilterChipStl
                 type="button"
                 $active={activeFilter === "adaptavel"}
+                aria-pressed={activeFilter === "adaptavel"}
                 onClick={() => setActiveFilter("adaptavel")}
               >
                 Adaptáveis ({items.filter((i) => i.fit_category === "adaptavel").length})
@@ -686,6 +707,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
               <FilterChipStl
                 type="button"
                 $active={activeFilter === "remoto"}
+                aria-pressed={activeFilter === "remoto"}
                 onClick={() => setActiveFilter("remoto")}
               >
                 Remoto ({items.filter((i) => i.work_model === "remoto").length})
@@ -693,6 +715,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
               <FilterChipStl
                 type="button"
                 $active={activeFilter === "brasilia"}
+                aria-pressed={activeFilter === "brasilia"}
                 onClick={() => setActiveFilter("brasilia")}
               >
                 Brasília-DF ({items.filter((i) => i.is_brasilia_df).length})

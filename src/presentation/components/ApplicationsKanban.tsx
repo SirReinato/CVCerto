@@ -66,12 +66,20 @@ const AnalyzeButtonStl = styled.button`
   }
 `;
 
-const Board = styled.div`
+const BoardStl = styled.div`
   display: flex;
   gap: 16px;
   overflow-x: auto;
   padding-bottom: 16px;
   min-height: 480px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: grid;
+    gap: 12px;
+    overflow: visible;
+    min-height: 0;
+    padding: 0 var(--mobile-gutter) 16px;
+  }
 
   &::-webkit-scrollbar {
     height: 8px;
@@ -82,7 +90,7 @@ const Board = styled.div`
   }
 `;
 
-const Column = styled.div<{ $isDragOver?: boolean }>`
+const ColumnStl = styled.div<{ $isDragOver?: boolean; $mobileVisible: boolean }>`
   flex: 0 0 280px;
   background-color: ${(props) => (props.$isDragOver ? "#eff6ff" : "#f4f4f4")};
   border: ${(props) => (props.$isDragOver ? "2px dashed #2563eb" : "2px solid transparent")};
@@ -92,6 +100,13 @@ const Column = styled.div<{ $isDragOver?: boolean }>`
   flex-direction: column;
   gap: 12px;
   transition: all 0.2s ease;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: ${({ $mobileVisible }) => $mobileVisible ? "flex" : "none"};
+    min-width: 0;
+    padding: 8px;
+    gap: 8px;
+  }
 `;
 
 const ColumnHeader = styled.div<{ $color: string }>`
@@ -118,7 +133,7 @@ const ColumnHeader = styled.div<{ $color: string }>`
   }
 `;
 
-const Card = styled.div<{ $isDragging?: boolean }>`
+const CardStl = styled.div<{ $isDragging?: boolean }>`
   background-color: #ffffff;
   border-radius: 6px;
   padding: 14px;
@@ -147,6 +162,16 @@ const Card = styled.div<{ $isDragging?: boolean }>`
     margin: 0;
   }
 
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    cursor: default;
+    padding: 12px;
+    h4 { font-size: 1rem; line-height: 1.35; }
+    .company { font-size: 0.85rem; }
+    > div { flex-wrap: wrap; }
+    button { line-height: 1.3; }
+    &:hover, &:active { transform: none; cursor: default; }
+  }
+
   .company {
     font-size: 0.8rem;
     color: #666;
@@ -167,7 +192,7 @@ const Card = styled.div<{ $isDragging?: boolean }>`
   }
 `;
 
-const StatusSelect = styled.select`
+const StatusSelectStl = styled.select`
   font-size: 0.73rem;
   padding: 3px 6px;
   border-radius: 4px;
@@ -178,7 +203,7 @@ const StatusSelect = styled.select`
   cursor: pointer;
 `;
 
-const FilterBarContainer = styled.div`
+const FilterBarContainerStl = styled.div`
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -207,6 +232,17 @@ const FilterBarContainer = styled.div`
     }
   }
 
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin: 0;
+    padding: 12px var(--mobile-gutter);
+    .search-wrapper { max-width: none; padding: 0 10px; min-height: 44px; }
+    .search-wrapper input { min-height: 44px; }
+    .stats-pill { justify-self: start; font-weight: 500; padding: 4px 8px; }
+  }
+
   .stats-pill {
     background-color: #f1f5f9;
     color: #475569;
@@ -215,6 +251,29 @@ const FilterBarContainer = styled.div`
     padding: 6px 14px;
     border-radius: 20px;
     border: 1px solid #e2e8f0;
+  }
+`;
+
+const MobileStagesStl = styled.label`
+  display: none;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px;
+    color: #334155;
+    font-size: 0.875rem;
+    font-weight: 600;
+    select {
+      min-width: 0;
+      width: 100%;
+      padding: 6px 10px;
+      border: 1px solid ${({ theme }) => theme.colors.border};
+      border-radius: 8px;
+      color: #0f172a;
+      background: ${({ theme }) => theme.colors.surface};
+    }
   }
 `;
 
@@ -230,7 +289,7 @@ const NotesModalOverlay = styled.div`
   padding: 16px;
 `;
 
-const NotesModalBox = styled.div`
+const NotesModalBoxStl = styled.div`
   background: #ffffff;
   border-radius: 12px;
   max-width: 520px;
@@ -241,6 +300,15 @@ const NotesModalBox = styled.div`
   gap: 16px;
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.2);
   border: 1px solid #e2e8f0;
+
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 14px;
+    .footer button { flex: 1; justify-content: center; }
+  }
 
   .header {
     display: flex;
@@ -329,6 +397,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
 
   // Busca e Filtros
   const [searchQuery, setSearchQuery] = useState("");
+  const [mobileStage, setMobileStage] = useState<ApplicationStatus | "all">("all");
 
   // Modal de Anotações
   const [editingNotesApp, setEditingNotesApp] = useState<ApplicationItem | null>(null);
@@ -366,14 +435,20 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
     return title.includes(q) || company.includes(q) || notes.includes(q);
   });
 
+  const columns = COLUMNS.map(column => ({
+    ...column,
+    items: filteredApplications.filter(app => app.status === column.status),
+  }));
+
   return (
     <>
       {/* Barra de Filtro e Busca Rápida */}
-      <FilterBarContainer>
+      <FilterBarContainerStl>
         <div className="search-wrapper">
           <Search size={16} color="#64748b" />
           <input
-            type="text"
+            type="search"
+            aria-label="Buscar candidaturas"
             placeholder="Filtrar por cargo, empresa ou anotações..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -381,6 +456,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
           {searchQuery && (
             <button
               type="button"
+              aria-label="Limpar busca"
               onClick={() => setSearchQuery("")}
               style={{ background: "none", border: "none", cursor: "pointer", color: "#94a3b8" }}
             >
@@ -389,17 +465,28 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
           )}
         </div>
 
-        <div className="stats-pill">
+        <MobileStagesStl>
+          Etapa
+          <select value={mobileStage} onChange={event => setMobileStage(event.target.value as ApplicationStatus | "all")}>
+            <option value="all">Todas as etapas ({filteredApplications.length})</option>
+            {columns.map(({status,label,items}) => (
+              <option key={status} value={status}>{label} ({items.length})</option>
+            ))}
+          </select>
+        </MobileStagesStl>
+
+        <div className="stats-pill" aria-live="polite">
           {filteredApplications.length} de {applications.length} candidaturas exibidas
         </div>
-      </FilterBarContainer>
+      </FilterBarContainerStl>
 
-      <Board>
-        {COLUMNS.map((col) => {
-          const items = filteredApplications.filter((app) => app.status === col.status);
+      <BoardStl>
+        {columns.map((col) => {
+          const { items } = col;
           return (
-            <Column
+            <ColumnStl
               key={col.status}
+              $mobileVisible={mobileStage === col.status || (mobileStage === "all" && (items.length > 0 || (!filteredApplications.length && col.status === "rascunho")))}
               $isDragOver={dragOverColumn === col.status}
               onDragOver={(e) => {
                 e.preventDefault();
@@ -425,11 +512,15 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
               </ColumnHeader>
 
               {items.map((app) => (
-                <Card
+                <CardStl
                   key={app.id}
                   draggable={true}
                   $isDragging={draggedAppId === app.id}
                   onDragStart={(e) => {
+                    if (window.matchMedia("(pointer: coarse)").matches) {
+                      e.preventDefault();
+                      return;
+                    }
                     e.dataTransfer.setData("text/plain", app.id);
                     e.dataTransfer.effectAllowed = "move";
                     setDraggedAppId(app.id);
@@ -478,7 +569,8 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
 
                   <div className="meta">
                     <span>{app.match_overall === null ? "Sem análise" : `Match: ${app.match_overall}%`}</span>
-                    <StatusSelect
+                    <StatusSelectStl
+                      aria-label={`Etapa da candidatura: ${app.jobs?.title || "Vaga"}`}
                       value={app.status}
                       onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onStatusChange(app.id, e.target.value as ApplicationStatus)}
                     >
@@ -487,7 +579,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                           {c.label}
                         </option>
                       ))}
-                    </StatusSelect>
+                    </StatusSelectStl>
                   </div>
 
                   {app.status !== "vaga_encerrada" && (
@@ -661,7 +753,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                       </button>
                     )}
                   </div>
-                </Card>
+                </CardStl>
               ))}
 
               {items.length === 0 && (
@@ -669,10 +761,10 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                   Nenhuma vaga
                 </div>
               )}
-            </Column>
+            </ColumnStl>
           );
         })}
-      </Board>
+      </BoardStl>
 
       {/* Modal de Detalhes da Vaga & Preparação para Entrevista (8 Seções / 5 Tabs) */}
       {selectedAppModal && (
@@ -691,7 +783,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
       {/* Modal de Anotações do CRM */}
       {editingNotesApp && (
         <NotesModalOverlay onClick={() => setEditingNotesApp(null)}>
-          <NotesModalBox onClick={(e) => e.stopPropagation()}>
+          <NotesModalBoxStl role="dialog" aria-label="Anotações da candidatura" onClick={(e) => e.stopPropagation()}>
             <div className="header">
               <h3>
                 <FileText size={18} color="#0284c7" />
@@ -753,7 +845,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                 <Save size={14} /> Salvar Anotações
               </button>
             </div>
-          </NotesModalBox>
+          </NotesModalBoxStl>
         </NotesModalOverlay>
       )}
     </>

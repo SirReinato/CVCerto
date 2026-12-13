@@ -37,6 +37,10 @@ export function openSideBrowser(url: string, title: string = "Portal de Vagas"):
     return null;
   }
 
+  if (window.matchMedia("(max-width: 768px) and (pointer: coarse)").matches) {
+    return window.open(targetUrl, "_blank", "noopener,noreferrer");
+  }
+
   // Largura ideal de mini-browser (entre 520px e 640px)
   const screenWidth = window.screen.availWidth || window.screen.width || 1366;
   const screenHeight = window.screen.availHeight || window.screen.height || 768;

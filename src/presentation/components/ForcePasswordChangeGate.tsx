@@ -7,11 +7,12 @@ import { useToast } from "../../context/ToastContext";
 
 const GateContainerStl = styled.div`
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   background: ${(props) => props.theme.gradients.surface};
-  padding: 24px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 `;
 
 const GateCardStl = styled.div`
@@ -22,6 +23,8 @@ const GateCardStl = styled.div`
   border-radius: 16px;
   padding: 32px;
   box-shadow: 0 12px 32px rgba(78, 34, 15, 0.08);
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) { padding: 18px; }
 `;
 
 const GateHeaderStl = styled.div`

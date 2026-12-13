@@ -5,11 +5,12 @@ import { useAuth } from "../../context/AuthContext";
 
 const GateContainerStl = styled.div`
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   background: ${(props) => props.theme.gradients.surface};
-  padding: 24px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 `;
 
 const GateCardStl = styled.div`
@@ -34,6 +35,8 @@ const GateCardStl = styled.div`
     color: ${(props) => props.theme.colors.textSecondary};
     line-height: 1.55;
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) { padding: 18px; }
 `;
 
 const NoticeBoxStl = styled.div`

@@ -116,14 +116,19 @@ const PORTALS: PortalInfo[] = [
   },
 ];
 
-const Container = styled.div`
+const ContainerStl = styled.div`
   display: flex;
   flex-direction: column;
   gap: 24px;
   padding: 8px 4px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: var(--mobile-gutter);
+    gap: 14px;
+  }
 `;
 
-const HeaderBanner = styled.div`
+const HeaderBannerStl = styled.div`
   background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
   color: #ffffff;
   border-radius: 12px;
@@ -192,9 +197,15 @@ const HeaderBanner = styled.div`
       }
     }
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 16px;
+    gap: 12px;
+    .badge-panel { width: 100%; }
+  }
 `;
 
-const UrlNavigatorCard = styled.div`
+const UrlNavigatorCardStl = styled.div`
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
@@ -269,11 +280,17 @@ const UrlNavigatorCard = styled.div`
       }
     }
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 12px;
+    .card-header { align-items: flex-start; flex-direction: column; gap: 6px; }
+    .input-group button { justify-content: center; }
+  }
 `;
 
 const PortalsGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 360px), 1fr));
   gap: 16px;
 
   @media (max-width: 480px) {
@@ -425,9 +442,9 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
   };
 
   return (
-    <Container>
+    <ContainerStl>
       {/* Banner Principal */}
-      <HeaderBanner>
+      <HeaderBannerStl>
         <div className="title-area">
           <h2>
             <Globe size={24} color="#38bdf8" />
@@ -447,7 +464,7 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
             <span>Login e cookies ativos do navegador</span>
           </div>
         </div>
-      </HeaderBanner>
+      </HeaderBannerStl>
 
       {userId && onSaveRadarToKanban && onSendRadarToAnalyzer && (
         <DailyAiJobsRadar
@@ -459,7 +476,7 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
       )}
 
       {/* Barra de URL Rápida para qualquer link de vaga */}
-      <UrlNavigatorCard>
+      <UrlNavigatorCardStl>
         <div className="card-header">
           <h3>
             <Search size={16} color="#0284c7" />
@@ -471,6 +488,8 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
         <form onSubmit={handleOpenCustomUrl} className="input-group">
           <input
             type="text"
+            inputMode="url"
+            aria-label="Link da vaga"
             placeholder="Cole aqui o link da vaga (ex: https://empresa.gupy.io/job/123456 ou LinkedIn...)"
             value={customUrl}
             onChange={(e) => setCustomUrl(e.target.value)}
@@ -480,7 +499,7 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
             Abrir em Janela Lateral
           </button>
         </form>
-      </UrlNavigatorCard>
+      </UrlNavigatorCardStl>
 
       {/* Grid de Portais Principais */}
       <div>
@@ -540,6 +559,6 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
         </PortalsGrid>
       </div>
 
-    </Container>
+    </ContainerStl>
   );
 };

@@ -28,7 +28,7 @@ const normalizeProfile = (raw: ResumeData): ResumeData => ({
   projects: deduplicateList(raw.projects || []),
 });
 
-const EditorContainer = styled.div`
+const EditorContainerStl = styled.div`
   background-color: #ffffff;
   border-radius: 8px;
   padding: 24px;
@@ -36,6 +36,13 @@ const EditorContainer = styled.div`
   display: flex;
   flex-direction: column;
   gap: 24px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    margin: var(--mobile-gutter);
+    padding: 14px;
+    gap: 20px;
+    min-width: 0;
+  }
 `;
 
 const SectionHeader = styled.div`
@@ -107,7 +114,7 @@ const CardItem = styled.div`
   margin-bottom: 10px;
 `;
 
-const DeleteButton = styled.button`
+const DeleteButtonStl = styled.button`
   position: absolute;
   top: 10px;
   right: 10px;
@@ -119,6 +126,12 @@ const DeleteButton = styled.button`
 
   &:hover {
     color: #b71c1c;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    position: static;
+    align-self: flex-end;
+    color: #b91c1c;
   }
 `;
 
@@ -141,7 +154,7 @@ const AddButton = styled.button`
   }
 `;
 
-const SaveFloatingBar = styled.div`
+const SaveFloatingBarStl = styled.div`
   display: flex;
   justify-content: flex-end;
   padding-top: 16px;
@@ -167,6 +180,15 @@ const SaveFloatingBar = styled.div`
       opacity: 0.6;
       cursor: not-allowed;
     }
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    position: sticky;
+    bottom: var(--mobile-nav-offset);
+    z-index: 1;
+    background: #fff;
+    padding: 8px 0;
+    button { width: 100%; justify-content: center; }
   }
 `;
 
@@ -278,7 +300,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
   };
 
   return (
-    <EditorContainer>
+    <EditorContainerStl>
       {/* 1. Dados Pessoais */}
       <div>
         <SectionHeader>
@@ -308,15 +330,21 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
             />
           </FormGroup>
           <FormGroup>
-            <label>Telefone</label>
+            <label htmlFor="profile-phone">Telefone</label>
             <input
+              id="profile-phone"
+              type="tel"
+              autoComplete="tel"
               value={profile.personalInfo.phone}
               onChange={(e) => handlePersonalChange("phone", e.target.value)}
             />
           </FormGroup>
           <FormGroup>
-            <label>E-mail</label>
+            <label htmlFor="profile-email">E-mail</label>
             <input
+              id="profile-email"
+              inputMode="email"
+              autoComplete="email"
               value={profile.personalInfo.email}
               onChange={(e) => handlePersonalChange("email", e.target.value)}
             />
@@ -353,9 +381,9 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
         </SectionHeader>
         {profile.experiences.map((exp, idx) => (
           <CardItem key={exp.id ? `${exp.id}-${idx}` : `exp-${idx}`}>
-            <DeleteButton onClick={() => handleDeleteExperience(exp.id)} title="Remover experiência">
+            <DeleteButtonStl onClick={() => handleDeleteExperience(exp.id)} title="Remover experiência">
               <Trash2 size={16} />
-            </DeleteButton>
+            </DeleteButtonStl>
             <FieldGrid $cols={3}>
               <FormGroup>
                 <label>Cargo</label>
@@ -408,9 +436,9 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
         </SectionHeader>
         {profile.education.map((edu, idx) => (
           <CardItem key={edu.id ? `${edu.id}-${idx}` : `edu-${idx}`}>
-            <DeleteButton onClick={() => handleDeleteEducation(edu.id)} title="Remover formação">
+            <DeleteButtonStl onClick={() => handleDeleteEducation(edu.id)} title="Remover formação">
               <Trash2 size={16} />
-            </DeleteButton>
+            </DeleteButtonStl>
             <FieldGrid $cols={3}>
               <FormGroup>
                 <label>Curso / Grau</label>
@@ -464,9 +492,9 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
         </SectionHeader>
         {profile.certifications.map((cert, idx) => (
           <CardItem key={cert.id ? `${cert.id}-${idx}` : `cert-${idx}`}>
-            <DeleteButton onClick={() => handleDeleteCertification(cert.id)} title="Remover certificação">
+            <DeleteButtonStl onClick={() => handleDeleteCertification(cert.id)} title="Remover certificação">
               <Trash2 size={16} />
-            </DeleteButton>
+            </DeleteButtonStl>
             <FieldGrid $cols={3}>
               <FormGroup>
                 <label>Nome da Certificação</label>
@@ -532,9 +560,9 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
         </SectionHeader>
         {(profile.projects || []).map((proj, idx) => (
           <CardItem key={proj.id ? `${proj.id}-${idx}` : `proj-${idx}`}>
-            <DeleteButton onClick={() => handleDeleteProject(proj.id)} title="Remover projeto">
+            <DeleteButtonStl onClick={() => handleDeleteProject(proj.id)} title="Remover projeto">
               <Trash2 size={16} />
-            </DeleteButton>
+            </DeleteButtonStl>
             <FieldGrid $cols={3}>
               <FormGroup>
                 <label>Nome do Projeto</label>
@@ -577,12 +605,12 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({ data, onSave, isSa
         </AddButton>
       </div>
 
-      <SaveFloatingBar>
+      <SaveFloatingBarStl>
         <button onClick={() => onSave(profile)} disabled={isSaving}>
           <Save size={16} />
           {isSaving ? "Salvando no Supabase..." : "Salvar Perfil Mestre"}
         </button>
-      </SaveFloatingBar>
-    </EditorContainer>
+      </SaveFloatingBarStl>
+    </EditorContainerStl>
   );
 };

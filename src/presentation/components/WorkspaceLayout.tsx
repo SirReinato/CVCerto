@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import styled from "styled-components";
 import {
   FileText,
@@ -24,6 +24,7 @@ import {
   Globe,
   GraduationCap,
   Shield,
+  Menu,
 } from "lucide-react";
 import { useResumePdfDownload } from "./useResumePdfDownload";
 import type { ResumeData } from "../../domain/entities/Resume";
@@ -72,6 +73,24 @@ export interface WorkspaceLayoutProps {
   children: React.ReactNode;
 }
 
+const WORKSPACE_TABS = [
+  { id: "preview", label: "Visualizar Currículo", shortLabel: "Currículo", icon: FileText },
+  { id: "analyze", label: "Analisar Vaga com IA", shortLabel: "Analisar", icon: Sparkles },
+  { id: "kanban", label: "CRM Candidaturas", shortLabel: "Kanban", icon: Kanban },
+  { id: "portals", label: "Portais de Vagas", shortLabel: "Portais", icon: Globe, supervisor: true },
+  { id: "metrics", label: "Dashboard", icon: LayoutDashboard },
+  { id: "email", label: "Disparo Outlook", icon: Mail, supervisor: true },
+  { id: "edit", label: "Editar Perfil Mestre", icon: Edit3 },
+  { id: "skill", label: "Nova Habilidade", icon: GraduationCap },
+  { id: "supervisor", label: "Painel Supervisor", icon: Shield, supervisor: true },
+] satisfies ReadonlyArray<{
+  id: WorkspaceTab;
+  label: string;
+  shortLabel?: string;
+  icon: typeof FileText;
+  supervisor?: boolean;
+}>;
+
 const DevTemplateOptionStl = styled.button`
   padding: 7px 10px;
   border-radius: 6px;
@@ -92,7 +111,7 @@ const DevTemplateOptionStl = styled.button`
 `;
 
 /* 1. Header Global Glassmorphism */
-const TopNav = styled.header`
+const TopNavStl = styled.header`
   position: sticky;
   top: 0;
   z-index: 100;
@@ -106,12 +125,24 @@ const TopNav = styled.header`
   align-items: center;
   justify-content: space-between;
 
+  .pdf-mobile-label { display: none; }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    height: auto;
+    min-height: 56px;
+    padding: env(safe-area-inset-top) var(--mobile-gutter) 0;
+    gap: 8px;
+    .pdf-label { display: none; }
+    .pdf-mobile-label { display: inline; }
+    .pdf-button { justify-content: center; min-width: 44px; }
+  }
+
   @media print {
     display: none !important;
   }
 `;
 
-const NavLeft = styled.div`
+const NavLeftStl = styled.div`
   display: flex;
   align-items: center;
   gap: 12px;
@@ -126,6 +157,10 @@ const NavLeft = styled.div`
     text-decoration: none;
     letter-spacing: -0.3px;
   }
+
+  .brand-logo { white-space: nowrap; }
+
+  @media (max-width: 768px) { .version-badge { display: none; } }
 
   .version-badge {
     background: #f1f5f9;
@@ -202,7 +237,9 @@ const PrimaryButton = styled.button`
   }
 `;
 
-const UserDropdown = styled.div`
+const UserDropdownStl = styled.button`
+  background: transparent;
+  font: inherit;
   position: relative;
   display: flex;
   align-items: center;
@@ -247,7 +284,7 @@ const UserDropdown = styled.div`
 `;
 
 /* 2. Sub-Header com Abas Estilo Workspace */
-const SubHeader = styled.nav`
+const DesktopNavStl = styled.nav`
   position: sticky;
   top: 56px;
   z-index: 90;
@@ -258,6 +295,8 @@ const SubHeader = styled.nav`
   align-items: center;
   gap: 4px;
   overflow-x: auto;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) { display: none; }
 
   &::-webkit-scrollbar {
     height: 3px;
@@ -298,20 +337,126 @@ const TabItem = styled.button<{ $active?: boolean }>`
   }
 `;
 
+
+const MobileNavStl = styled.nav`
+  display: none;
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 95;
+    min-height: var(--mobile-nav-offset);
+    padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left));
+    background: ${({ theme }) => theme.colors.surface};
+    border-top: 1px solid ${({ theme }) => theme.colors.border};
+    box-shadow: 0 -4px 16px rgb(15 23 42 / 7%);
+  }
+  @media print { display: none !important; }
+`;
+
+const MobileNavButtonStl = styled.button`
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #475569;
+  font: 600 0.69rem/1.1 system-ui, sans-serif;
+  cursor: pointer;
+
+  &[aria-current="page"], &[aria-expanded="true"] {
+    color: #0f172a;
+    background: #e9eff6;
+  }
+`;
+
+const MobileBackdropStl = styled.button`
+  position: fixed;
+  inset: 0 0 var(--mobile-nav-offset);
+  border: 0;
+  background: rgb(15 23 42 / 32%);
+`;
+
+const MobileMoreStl = styled.div`
+  position: absolute;
+  z-index: 2;
+  inset: auto var(--mobile-gutter) calc(100% + 8px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  max-height: min(58dvh, 360px);
+  overflow-y: auto;
+  background: ${({ theme }) => theme.colors.surface};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: 14px;
+  box-shadow: 0 12px 30px rgb(15 23 42 / 18%);
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    text-align: left;
+    border: none;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #1e293b;
+    font: 600 0.81rem/1.25 system-ui, sans-serif;
+    cursor: pointer;
+  }
+
+  button[aria-current="page"] { background: #dbe8f7; }
+  svg { flex-shrink: 0; }
+`;
+
+const InspectorToggleStl = styled.button`
+  display: none;
+  @media (max-width: 960px) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 8px var(--mobile-gutter) 0;
+    padding: 8px 12px;
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    border-radius: 8px;
+    background: ${({ theme }) => theme.colors.surface};
+    color: #334155;
+    font: 600 0.86rem system-ui, sans-serif;
+    cursor: pointer;
+  }
+  @media print { display: none !important; }
+`;
+
 /* 3. Área de Trabalho Dividida em 2 Colunas */
-const WorkspaceContainer = styled.div`
+const WorkspaceContainerStl = styled.div`
   display: flex;
   min-height: calc(100vh - 96px);
   width: 100%;
 
+  @media (max-width: 960px) { flex-direction: column; }
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding-bottom: var(--mobile-nav-offset);
+    min-height: calc(100dvh - 56px);
+  }
+
   @media print {
+    padding-bottom: 0;
     display: block !important;
     min-height: auto !important;
   }
 `;
 
 /* Painel Lateral / Inspector */
-const SidebarInspector = styled.aside`
+const SidebarInspectorStl = styled.aside<{ $mobileOpen: boolean }>`
   width: 320px;
   flex-shrink: 0;
   background-color: #ffffff;
@@ -326,7 +471,14 @@ const SidebarInspector = styled.aside`
   top: 96px;
 
   @media (max-width: 960px) {
-    display: none;
+    display: ${({ $mobileOpen }) => $mobileOpen ? "grid" : "none"};
+    width: auto;
+    position: static;
+    max-height: none;
+    grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+    gap: 10px;
+    padding: 10px var(--mobile-gutter);
+    border-right: 0;
   }
 
   @media print {
@@ -434,6 +586,17 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [diffModalOpen, setDiffModalOpen] = useState(false);
+  const [mobileMore, setMobileMore] = useState(false);
+  const mobileMoreTrigger = useRef<HTMLButtonElement>(null);
+  const [inspectorOpen, setInspectorOpen] = useState(false);
+  const allowedTabs = WORKSPACE_TABS.filter(tab => !tab.supervisor || isSupervisor);
+  const switchTab = (tab: WorkspaceTab) => {
+    setMobileMore(false);
+    setDropdownOpen(false);
+    setExportMenuOpen(false);
+    if (tab !== currentTab) window.scrollTo({ top: 0, behavior: "instant" });
+    onTabChange(tab);
+  };
 
   const pdfExport = useResumePdfDownload();
 
@@ -459,14 +622,14 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
   return (
     <div>
       {/* 1. Header Global Glassmorphism */}
-      <TopNav>
-        <NavLeft>
+      <TopNavStl>
+        <NavLeftStl>
           <div className="brand-logo">
             <FileText size={20} color="#0f172a" />
             <span>CV Certo</span>
           </div>
           <span className="version-badge">v2.0 Workspace</span>
-        </NavLeft>
+        </NavLeftStl>
 
         <NavCenter>
           <StatusPill>
@@ -492,6 +655,8 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             <div style={{ display: "flex", gap: 2 }}>
               <PrimaryButton
                 type="button"
+                className="pdf-button"
+                aria-label={pdfExport.isGenerating ? "Gerando PDF" : "Baixar PDF Oficial"}
                 disabled={pdfExport.isGenerating}
                 onClick={() => void pdfExport.download(
                   () => template === "dev" ? getVisibleDevResume(activeResume, visibleSections) : activeResume,
@@ -500,11 +665,13 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
                 style={{ borderTopRightRadius: 0, borderBottomRightRadius: 0 }}
               >
                 <Download size={14} />
-                <span>{pdfExport.isGenerating ? "Gerando..." : "Baixar PDF Oficial"}</span>
+                <span className="pdf-label">{pdfExport.isGenerating ? "Gerando..." : "Baixar PDF Oficial"}</span>
+                <span className="pdf-mobile-label" aria-hidden="true">{pdfExport.isGenerating ? "…" : "PDF"}</span>
               </PrimaryButton>
               <PrimaryButton
                 type="button"
-                onClick={() => setExportMenuOpen(!exportMenuOpen)}
+                aria-expanded={exportMenuOpen}
+                onClick={() => { setExportMenuOpen(!exportMenuOpen); setDropdownOpen(false); }}
                 style={{
                   borderTopLeftRadius: 0,
                   borderBottomLeftRadius: 0,
@@ -600,13 +767,13 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             )}
           </div>
 
-          <UserDropdown onClick={() => setDropdownOpen(!dropdownOpen)}>
+          <UserDropdownStl type="button" aria-label="Opções da conta" aria-expanded={dropdownOpen} onClick={() => { setDropdownOpen(!dropdownOpen); setExportMenuOpen(false); }}>
             <div className="avatar">
               {userEmail ? userEmail.charAt(0).toUpperCase() : <User size={14} />}
             </div>
             <span className="user-email">{userEmail || "Candidato"}</span>
             <ChevronDown size={14} color="#64748b" />
-          </UserDropdown>
+          </UserDropdownStl>
 
           {dropdownOpen && (
             <div
@@ -676,86 +843,85 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
             </div>
           )}
         </NavRight>
-      </TopNav>
+      </TopNavStl>
 
-      {/* 2. Sub-Header de Navegação Fluida */}
-      <SubHeader>
-        <TabItem
-          $active={currentTab === "preview"}
-          onClick={() => onTabChange("preview")}
-        >
-          <FileText size={15} />
-          <span>Visualizar Currículo</span>
-        </TabItem>
-        <TabItem
-          $active={currentTab === "analyze"}
-          onClick={() => onTabChange("analyze")}
-        >
-          <Sparkles size={15} />
-          <span>Analisar Vaga com IA</span>
-        </TabItem>
-        <TabItem
-          $active={currentTab === "kanban"}
-          onClick={() => onTabChange("kanban")}
-        >
-          <Kanban size={15} />
-          <span>CRM Candidaturas</span>
-          <span className="count-badge">{applicationsCount}</span>
-        </TabItem>
-        {isSupervisor && (
+      <DesktopNavStl aria-label="Navegação principal">
+        {allowedTabs.map(({ id, label, icon: Icon }) => (
           <TabItem
-            $active={currentTab === "portals"}
-            onClick={() => onTabChange("portals")}
+            key={id}
+            type="button"
+            $active={currentTab === id}
+            aria-current={currentTab === id ? "page" : undefined}
+            onClick={() => switchTab(id)}
           >
-            <Globe size={15} />
-            <span>Portais de Vagas</span>
+            <Icon size={15} />
+            <span>{label}</span>
+            {id === "kanban" && <span className="count-badge">{applicationsCount}</span>}
           </TabItem>
-        )}
-        <TabItem
-          $active={currentTab === "metrics"}
-          onClick={() => onTabChange("metrics")}
-        >
-          <LayoutDashboard size={15} />
-          <span>Dashboard</span>
-        </TabItem>
-        {isSupervisor && (
-          <TabItem
-            $active={currentTab === "email"}
-            onClick={() => onTabChange("email")}
+        ))}
+      </DesktopNavStl>
+
+      <MobileNavStl
+        aria-label="Navegação principal"
+        onKeyDown={event => {
+          if (event.key === "Escape" && mobileMore) {
+            setMobileMore(false);
+            mobileMoreTrigger.current?.focus();
+          }
+        }}
+      >
+        {allowedTabs.filter(tab => tab.shortLabel).map(({ id, label, shortLabel, icon: Icon }) => (
+          <MobileNavButtonStl
+            key={id}
+            type="button"
+            aria-label={label}
+            aria-current={currentTab === id ? "page" : undefined}
+            onClick={() => switchTab(id)}
           >
-            <Mail size={15} />
-            <span>Disparo Outlook</span>
-          </TabItem>
-        )}
-        <TabItem
-          $active={currentTab === "edit"}
-          onClick={() => onTabChange("edit")}
+            <Icon size={19} />
+            {shortLabel}
+          </MobileNavButtonStl>
+        ))}
+        <MobileNavButtonStl
+          ref={mobileMoreTrigger}
+          type="button"
+          aria-expanded={mobileMore}
+          aria-controls={mobileMore ? "workspace-mobile-more" : undefined}
+          aria-current={!allowedTabs.find(tab => tab.id === currentTab)?.shortLabel ? "page" : undefined}
+          onClick={() => { setMobileMore(!mobileMore); setDropdownOpen(false); setExportMenuOpen(false); }}
         >
-          <Edit3 size={15} />
-          <span>Editar Perfil Mestre</span>
-        </TabItem>
-        <TabItem
-          $active={currentTab === "skill"}
-          onClick={() => onTabChange("skill")}
-        >
-          <GraduationCap size={15} />
-          <span>Nova Habilidade</span>
-        </TabItem>
-        {isSupervisor && (
-          <TabItem
-            $active={currentTab === "supervisor"}
-            onClick={() => onTabChange("supervisor")}
-          >
-            <Shield size={15} />
-            <span>Painel Supervisor</span>
-          </TabItem>
+          <Menu size={19} />
+          Mais
+        </MobileNavButtonStl>
+        {mobileMore && (
+          <>
+            <MobileBackdropStl type="button" aria-label="Fechar menu" tabIndex={-1} onClick={() => setMobileMore(false)} />
+            <MobileMoreStl id="workspace-mobile-more">
+              {!isSupervisor && aiQuota && <span>IA Hoje: {aiQuota.usedToday}/{aiQuota.dailyLimit}</span>}
+              {allowedTabs.filter(tab => !tab.shortLabel).map(({ id, label, icon: Icon }) => (
+                <button key={id} type="button" aria-current={currentTab === id ? "page" : undefined} onClick={() => switchTab(id)}>
+                  <Icon size={17} /> {label}
+                </button>
+              ))}
+            </MobileMoreStl>
+          </>
         )}
-      </SubHeader>
+      </MobileNavStl>
 
       {/* 3. Área de Trabalho */}
-      <WorkspaceContainer>
+      <WorkspaceContainerStl>
         {currentTab === "preview" && (
-          <SidebarInspector>
+          <InspectorToggleStl
+            type="button"
+            aria-expanded={inspectorOpen}
+            aria-controls="resume-inspector"
+            onClick={() => setInspectorOpen(open => !open)}
+          >
+            Opções do currículo <ChevronDown size={17} />
+          </InspectorToggleStl>
+        )}
+        {currentTab === "preview" && (
+          <SidebarInspectorStl id="resume-inspector" $mobileOpen={inspectorOpen}>
             <InspectorCard>
               <h3>
                 <ShieldCheck size={15} color="#0f172a" />
@@ -924,46 +1090,46 @@ export const WorkspaceLayout: React.FC<WorkspaceLayoutProps> = ({
               </h3>
               <ToggleRow>
                 <span>Resumo Profissional</span>
-                <button type="button" onClick={() => onToggleSection("summary")}>
+                <button type="button" onClick={() => onToggleSection("summary")} aria-label="Resumo Profissional" aria-pressed={visibleSections.summary}>
                   {visibleSections.summary ? <Eye size={13} color="#166534" /> : <EyeOff size={13} color="#94a3b8" />}
                 </button>
               </ToggleRow>
               <ToggleRow>
                 <span>Experiências</span>
-                <button type="button" onClick={() => onToggleSection("experiences")}>
+                <button type="button" onClick={() => onToggleSection("experiences")} aria-label="Experiências" aria-pressed={visibleSections.experiences}>
                   {visibleSections.experiences ? <Eye size={13} color="#166534" /> : <EyeOff size={13} color="#94a3b8" />}
                 </button>
               </ToggleRow>
               <ToggleRow>
                 <span>Formação Acadêmica</span>
-                <button type="button" onClick={() => onToggleSection("education")}>
+                <button type="button" onClick={() => onToggleSection("education")} aria-label="Formação Acadêmica" aria-pressed={visibleSections.education}>
                   {visibleSections.education ? <Eye size={13} color="#166534" /> : <EyeOff size={13} color="#94a3b8" />}
                 </button>
               </ToggleRow>
               <ToggleRow>
                 <span>Certificações</span>
-                <button type="button" onClick={() => onToggleSection("certifications")}>
+                <button type="button" onClick={() => onToggleSection("certifications")} aria-label="Certificações" aria-pressed={visibleSections.certifications}>
                   {visibleSections.certifications ? <Eye size={13} color="#166534" /> : <EyeOff size={13} color="#94a3b8" />}
                 </button>
               </ToggleRow>
               <ToggleRow>
                 <span>Conhecimentos</span>
-                <button type="button" onClick={() => onToggleSection("skills")}>
+                <button type="button" onClick={() => onToggleSection("skills")} aria-label="Conhecimentos" aria-pressed={visibleSections.skills}>
                   {visibleSections.skills ? <Eye size={13} color="#166534" /> : <EyeOff size={13} color="#94a3b8" />}
                 </button>
               </ToggleRow>
               <ToggleRow>
                 <span>Projetos & Portfólio</span>
-                <button type="button" onClick={() => onToggleSection("projects")}>
+                <button type="button" onClick={() => onToggleSection("projects")} aria-label="Projetos e Portfólio" aria-pressed={visibleSections.projects}>
                   {visibleSections.projects ? <Eye size={13} color="#166534" /> : <EyeOff size={13} color="#94a3b8" />}
                 </button>
               </ToggleRow>
             </InspectorCard>
-          </SidebarInspector>
+          </SidebarInspectorStl>
         )}
 
         <MainContentArea>{children}</MainContentArea>
-      </WorkspaceContainer>
+      </WorkspaceContainerStl>
 
       {diffModalOpen && (
         <ResumeDiffModal

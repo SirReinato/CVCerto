@@ -23,6 +23,12 @@ const PanelContainerStl = styled.div`
   background: ${(props) => props.theme.colors.surface};
   border-radius: 14px;
   border: 1px solid ${(props) => props.theme.colors.border};
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    margin: var(--mobile-gutter);
+    padding: 14px;
+    min-width: 0;
+  }
 `;
 
 const PanelHeaderStl = styled.div`
@@ -102,7 +108,7 @@ const OutlineButtonStl = styled.button`
 
 const CreateFormCardStl = styled.form`
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
   gap: 12px;
   padding: 16px;
   background: ${(props) => props.theme.colors.creme};
@@ -153,6 +159,41 @@ const UsersTableStl = styled.table`
     border-bottom: 1px solid ${(props) => props.theme.colors.border};
     color: ${(props) => props.theme.colors.textPrimary};
     vertical-align: middle;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: block;
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    tbody { display: grid; gap: 10px; }
+    tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 8px;
+      border: 1px solid ${({ theme }) => theme.colors.border};
+      border-radius: 10px;
+    }
+    td {
+      display: block;
+      min-width: 0;
+      padding: 6px;
+      border: none;
+    }
+    td:first-child, td:nth-child(6), td:last-child { grid-column: 1 / -1; }
+    td[data-label]:not(:first-child)::before {
+      content: attr(data-label);
+      display: block;
+      color: ${({ theme }) => theme.colors.textSecondary};
+      font-size: 0.76rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
   }
 `;
 
@@ -434,7 +475,7 @@ export const SupervisorPanel: React.FC = () => {
       )}
 
       <TableWrapperStl>
-        <UsersTableStl>
+        <UsersTableStl aria-label="Usuários do painel supervisor">
           <thead>
             <tr>
               <th>Usuário</th>
@@ -460,16 +501,16 @@ export const SupervisorPanel: React.FC = () => {
                 const isSelf = item.id === currentUser?.id;
                 return (
                   <tr key={item.id}>
-                    <td>
+                    <td data-label="Usuário">
                       <strong>{item.fullName || "Perfil não preenchido"}</strong>
                       <div style={{ fontSize: "0.78rem", color: "#64748B" }}>{item.email}</div>
                     </td>
-                    <td>
+                    <td data-label="Perfil">
                       <BadgeStl $variant={item.role === "admin" ? "admin" : "active"}>
                         {item.role === "admin" ? "Supervisor" : "Usuário"}
                       </BadgeStl>
                     </td>
-                    <td>
+                    <td data-label="Situação">
                       <BadgeStl $variant={item.isActive ? "active" : "pending"}>
                         {item.isActive ? "Ativo" : "Pendente / Inativo"}
                       </BadgeStl>
@@ -479,13 +520,13 @@ export const SupervisorPanel: React.FC = () => {
                         </div>
                       )}
                     </td>
-                    <td>
+                    <td data-label="IA hoje">
                       {item.role === "admin"
                         ? `${item.usedToday} (Ilimitado)`
                         : `${item.usedToday} / ${item.dailyAiQuota}`}
                     </td>
-                    <td>{item.sentApplicationsCount}</td>
-                    <td>
+                    <td data-label="Vagas enviadas">{item.sentApplicationsCount}</td>
+                    <td data-label="Cota diária">
                       {item.role === "admin" ? (
                         "—"
                       ) : (
@@ -512,7 +553,7 @@ export const SupervisorPanel: React.FC = () => {
                         </InlineActionsStl>
                       )}
                     </td>
-                    <td>
+                    <td data-label="Ações">
                       {isSelf ? (
                         <span style={{ fontSize: "0.78rem", color: "#64748B" }}>Conta atual</span>
                       ) : (

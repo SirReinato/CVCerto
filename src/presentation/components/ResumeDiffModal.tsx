@@ -10,7 +10,7 @@ interface ResumeDiffModalProps {
   onClose: () => void;
 }
 
-const Overlay = styled.div`
+const OverlayStl = styled.div`
   position: fixed;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.7);
@@ -21,9 +21,14 @@ const Overlay = styled.div`
   justify-content: center;
   z-index: 10000;
   padding: 16px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 0;
+    align-items: stretch;
+  }
 `;
 
-const ModalCard = styled.div`
+const ModalCardStl = styled.div`
   background: #ffffff;
   border-radius: 12px;
   max-width: 960px;
@@ -34,9 +39,18 @@ const ModalCard = styled.div`
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
   border: 1px solid #e2e8f0;
   overflow: hidden;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    max-height: 100dvh;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 `;
 
-const ModalHeader = styled.div`
+const ModalHeaderStl = styled.div`
   padding: 16px 24px;
   background: #0f172a;
   color: #ffffff;
@@ -90,9 +104,16 @@ const ModalHeader = styled.div`
       background: rgba(255, 255, 255, 0.1);
     }
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 8px 12px;
+    gap: 8px;
+    flex-shrink: 0;
+    button { justify-content: center; }
+  }
 `;
 
-const ModalBody = styled.div`
+const ModalBodyStl = styled.div`
   padding: 24px;
   overflow-y: auto;
   display: flex;
@@ -107,6 +128,8 @@ const ModalBody = styled.div`
     background: #cbd5e1;
     border-radius: 3px;
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) { min-height: 0; padding: 12px; overscroll-behavior: contain; }
 `;
 
 const DiffGrid = styled.div`
@@ -186,9 +209,9 @@ export const ResumeDiffModal: React.FC<ResumeDiffModalProps> = ({
   onClose,
 }) => {
   return (
-    <Overlay onClick={onClose}>
-      <ModalCard onClick={(e) => e.stopPropagation()}>
-        <ModalHeader>
+    <OverlayStl onClick={onClose}>
+      <ModalCardStl onClick={(e) => e.stopPropagation()}>
+        <ModalHeaderStl>
           <div className="title-group">
             <div className="icon-badge">
               <GitCompare size={20} color="#60a5fa" />
@@ -203,9 +226,9 @@ export const ResumeDiffModal: React.FC<ResumeDiffModalProps> = ({
           <button className="close-btn" type="button" onClick={onClose} title="Fechar">
             <X size={20} />
           </button>
-        </ModalHeader>
+        </ModalHeaderStl>
 
-        <ModalBody>
+        <ModalBodyStl>
           <div
             style={{
               background: "#ecfdf5",
@@ -298,8 +321,8 @@ export const ResumeDiffModal: React.FC<ResumeDiffModalProps> = ({
               </DiffSection>
             </DiffColumn>
           </DiffGrid>
-        </ModalBody>
-      </ModalCard>
-    </Overlay>
+        </ModalBodyStl>
+      </ModalCardStl>
+    </OverlayStl>
   );
 };

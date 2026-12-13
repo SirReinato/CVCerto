@@ -45,6 +45,11 @@ const OverlayStl = styled.div`
   justify-content: center;
   z-index: 10000;
   padding: 16px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 0;
+    align-items: stretch;
+  }
 `;
 
 const ModalCardStl = styled.div`
@@ -58,6 +63,15 @@ const ModalCardStl = styled.div`
   box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25);
   border: 1px solid #e2e8f0;
   overflow: hidden;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    max-height: 100dvh;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 `;
 
 const ModalHeaderStl = styled.div`
@@ -118,6 +132,13 @@ const ModalHeaderStl = styled.div`
       background: rgba(255, 255, 255, 0.1);
     }
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 8px 12px;
+    gap: 8px;
+    flex-shrink: 0;
+    button { justify-content: center; }
+  }
 `;
 
 const DossierActionsStl = styled.div`
@@ -159,12 +180,36 @@ const TabsNav = styled.div`
   overflow-x: auto;
   padding: 0 12px;
 
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) { display: none; }
+
   &::-webkit-scrollbar {
     height: 4px;
   }
   &::-webkit-scrollbar-thumb {
     background: #cbd5e1;
     border-radius: 2px;
+  }
+`;
+
+const MobileDossierSectionStl = styled.label`
+  display: none;
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+    font-size: 0.82rem;
+    font-weight: 600;
+    select {
+      width: 100%;
+      padding: 4px 8px;
+      border: 1px solid ${({ theme }) => theme.colors.border};
+      border-radius: 8px;
+      background: ${({ theme }) => theme.colors.surface};
+      color: #0f172a;
+    }
   }
 `;
 
@@ -189,7 +234,7 @@ const TabButton = styled.button<{ $active: boolean }>`
   }
 `;
 
-const ModalContent = styled.div`
+const ModalContentStl = styled.div`
   padding: 24px;
   overflow-y: auto;
   display: flex;
@@ -204,6 +249,12 @@ const ModalContent = styled.div`
   &::-webkit-scrollbar-thumb {
     background: #cbd5e1;
     border-radius: 3px;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    min-height: 0;
+    padding: 12px;
+    overscroll-behavior: contain;
   }
 `;
 
@@ -585,7 +636,7 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
           <h3>Dossiê de entrevista</h3>
           <button type="button" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
         </ModalHeaderStl>
-        <div style={{ padding: 20 }}>
+        <ModalContentStl>
           {prep && (
             <section aria-label="Preparação já salva">
               <p>{prep.motivationResponse}</p>
@@ -612,7 +663,7 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
             ? "A candidatura precisa estar sincronizada para gerar e salvar o dossiê."
             : "A descrição da vaga é necessária para gerar o dossiê."}</p>}
           {error && <p role="alert">{error}</p>}
-        </div>
+        </ModalContentStl>
       </ModalCardStl>
     </OverlayStl>
   );
@@ -757,6 +808,18 @@ const InterviewDossierContent: React.FC<InterviewDossierContentProps> = ({
           {refreshError && <span role="alert">{refreshError}</span>}
         </DossierActionsStl>
 
+        <MobileDossierSectionStl>
+          Seção do dossiê
+          <select value={activeTab} onChange={event => setActiveTab(event.target.value as typeof activeTab)}>
+            <option value="diagnostico">Diagnóstico</option>
+            <option value="scripts">Apresentação</option>
+            <option value="star">Entrevista com RH</option>
+            <option value="sabatina">Entrevista técnica</option>
+            <option value="salario_perguntas">Perguntas e salário</option>
+            <option value="simulador">Simular entrevista</option>
+          </select>
+        </MobileDossierSectionStl>
+
         {/* Abas de Navegação (6 Tabs) */}
         <TabsNav>
           <TabButton
@@ -808,7 +871,7 @@ const InterviewDossierContent: React.FC<InterviewDossierContentProps> = ({
         </TabsNav>
 
         {/* Conteúdo por Aba */}
-        <ModalContent>
+        <ModalContentStl>
           {/* TAB 1: DIAGNÓSTICO & MATCH */}
           {activeTab === "diagnostico" && (
             <>
@@ -1391,7 +1454,7 @@ const InterviewDossierContent: React.FC<InterviewDossierContentProps> = ({
               )}
             </SimCard>
           )}
-        </ModalContent>
+        </ModalContentStl>
       </ModalCardStl>
     </OverlayStl>
   );

@@ -5,6 +5,8 @@ import type { ResumeData } from "../../domain/entities/Resume";
 import type { ResumeTemplateType } from "../templates/ResumePDFTemplate";
 import { getVisibleDevResume } from "../templates/devResumeLayout";
 import { DevResumePreview } from "./DevResumePreview";
+import { ResumeWebPreview } from "./ResumeWebPreview";
+import { useMobileViewport } from "../../shared/utils/useMobileViewport";
 
 interface ResumeCanvasProps {
   data: ResumeData;
@@ -21,7 +23,7 @@ interface ResumeCanvasProps {
   };
 }
 
-const CanvasViewport = styled.div`
+const CanvasViewportStl = styled.div`
   width: 100%;
   min-height: calc(100vh - 180px);
   background: radial-gradient(circle at 50% 50%, #f1f3f7 0%, #e2e6ee 100%);
@@ -31,6 +33,13 @@ const CanvasViewport = styled.div`
   position: relative;
   padding: 40px 20px 80px 20px;
   overflow-x: auto;
+
+  @media screen and (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    min-height: auto;
+    padding: 12px var(--mobile-gutter) 20px;
+    overflow: visible;
+    background: #f1f4f8;
+  }
 
   @media print {
     background: transparent !important;
@@ -58,6 +67,10 @@ const FloatingToolbarStl = styled.div`
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.05);
   border: 1px solid rgba(220, 225, 235, 0.8);
   margin-bottom: 24px;
+
+  @media screen and (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: none;
+  }
 
   @media print {
     display: none !important;
@@ -143,7 +156,7 @@ const TemplateOptionStl = styled.button<{ $active: boolean }>`
   }
 `;
 
-const SheetsStack = styled.div<{ $scale: number }>`
+const SheetsStackStl = styled.div<{ $scale: number }>`
   display: flex;
   flex-direction: column;
   gap: 32px;
@@ -152,9 +165,41 @@ const SheetsStack = styled.div<{ $scale: number }>`
   transform-origin: top center;
   transition: transform 0.2s cubic-bezier(0.2, 0, 0, 1);
 
+  @media screen and (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: none;
+  }
+
   @media print {
     transform: none !important;
     gap: 0 !important;
+  }
+`;
+
+const MobileResumeStl = styled.div`
+  display: none;
+  width: 100%;
+
+  @media screen and (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    display: block;
+  }
+
+  label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-weight: 600;
+    margin: 0 0 12px;
+    color: #334155;
+  }
+
+  select {
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    border-radius: 8px;
+    background: ${({ theme }) => theme.colors.surface};
+    padding: 6px 10px;
+    color: #0f172a;
   }
 `;
 
@@ -489,6 +534,7 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
     languages: true,
   },
 }) => {
+  const isMobile = useMobileViewport();
   const [internalTemplate, setInternalTemplate] = useState<ResumeTemplateType>("geometric");
   const currentTemplate = template ?? internalTemplate;
 
@@ -508,7 +554,19 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
   const isDev = currentTemplate === "dev";
 
   return (
-    <CanvasViewport>
+    <CanvasViewportStl>
+      {isMobile && <MobileResumeStl>
+        <label>
+          Layout do PDF
+          <select value={currentTemplate} onChange={event => handleSelectTemplate(event.target.value as ResumeTemplateType)}>
+            <option value="geometric">Clássico</option>
+            <option value="moderno">Modern Tech</option>
+            <option value="minimalista">Minimalista</option>
+            <option value="dev">Dev</option>
+          </select>
+        </label>
+        <ResumeWebPreview data={getVisibleDevResume(data, visibleSections)} />
+      </MobileResumeStl>}
       <FloatingToolbarStl>
         <ToolButton onClick={handleZoomOut} title="Diminuir Zoom (-10%)">
           <ZoomOut size={15} />
@@ -591,11 +649,11 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
       </FloatingToolbarStl>
 
       {isDev ? (
-        <SheetsStack $scale={scale}>
+        <SheetsStackStl $scale={scale}>
           <DevResumePreview data={getVisibleDevResume(data, visibleSections)} />
-        </SheetsStack>
+        </SheetsStackStl>
       ) : (
-        <SheetsStack $scale={scale}>
+        <SheetsStackStl $scale={scale}>
         {/* PÁGINA 1 */}
         <PageSheet id="resume-page-1">
           <PageBadge>Página 1 de 2 • Padrão A4 Oficial</PageBadge>
@@ -875,8 +933,8 @@ export const ResumeCanvas: React.FC<ResumeCanvasProps> = ({
             </div>
           )}
         </PageSheet>
-        </SheetsStack>
+      </SheetsStackStl>
       )}
-    </CanvasViewport>
+    </CanvasViewportStl>
   );
 };

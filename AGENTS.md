@@ -211,7 +211,8 @@ CVCerto/
 │   ├── 10 - fluxo radar kanban 2026-12-13/ # Etapas de implementação e critérios de aceitação
 │   ├── 11 - descricao preenchida radar 2026-12-13/ # Plano e critérios de aceitação
 │   ├── 12 - dossie persistente 2026-12-13/ # Plano de persistência e teste de reabertura
-│   └── 13 - atualizar dossie manualmente 2026-12-13/ # Plano e validação da atualização sob demanda
+│   ├── 13 - atualizar dossie manualmente 2026-12-13/ # Plano e validação da atualização sob demanda
+│   └── 14 - experiencia mobile 2026-12-13/ # Plano e validação em telas estreitas
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -282,7 +283,7 @@ CVCerto/
     │   ├── mail/              # OutlookGraphMailService.ts e outlookRedirect.ts
     │   └── supabase/          # client.ts e repositórios (MasterProfile, ResumeVersions, JobApplications, DailyJobRadar, Supervisor)
     ├── presentation/          # Camada de Apresentação
-    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, DevResumePreview, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, useResumePdfDownload, etc.
+    │   ├── components/        # WorkspaceLayout, ProfileEditor, JobAnalyzer, ApplicationsKanban, DashboardMetrics, ResumeCanvas, ResumeWebPreview, DevResumePreview, DailyAiJobsRadar, SupervisorPanel, ForcePasswordChangeGate, PendingApprovalGate, ProfileReadinessBanner, useResumePdfDownload, etc.
     │   └── templates/         # ResumePDFTemplate.tsx, DevResumePDF.tsx, devResumeLayout.ts, renderResumePdf.ts e jobResumeTemplate.ts
     ├── rotas/                 # Roteamento declarativo
     │   ├── AppRoutes.tsx      # BrowserRouter com /login, / (protegida) e fallback *
@@ -291,7 +292,7 @@ CVCerto/
     ├── shared/                # Constantes, tipos de banco e utilitários compartilhados
     │   ├── constants/masterProfile.ts
     │   ├── types/database.types.ts
-    │   └── utils/             # popupLauncher.ts e resumeName.ts
+    │   └── utils/             # popupLauncher.ts, resumeName.ts e useMobileViewport.ts
     └── theme/                 # Design system e estilos globais
         ├── GlobalStyle.ts     # Reset CSS completo via createGlobalStyle
         └── theme.ts           # Objeto de tema (colors, buttons, typography, gradients, spacing, breakpoints) + styled-components base
@@ -371,6 +372,7 @@ main.tsx (PWA registerSW)
 9. **Candidatura por Outlook**: O supervisor conecta sua conta Microsoft por MSAL com `Mail.Send` delegado. O PDF é renderizado a partir do Perfil Mestre ou da versão salva da candidatura selecionada, com nome `cv-primeiro.ultimo.pdf`. A escolha automática do layout Dev usa o título da vaga associada ao envio. O Graph recebe o envio pela conta conectada e a UI só confirma aceite após HTTP 202. A resposta não altera a etapa de recrutamento no Kanban.
 10. **Fontes complementares do Radar**: Himalayas e Jobicy consultam as três frentes em paralelo com a Adzuna e só adicionam vagas remotas elegíveis no Brasil. O anúncio pode estar em outro idioma e a triagem é exibida em português. A Adzuna também consulta Brasília-DF. Os cartões mostram a origem e preservam o link fornecido pela fonte. Anúncios expirados saem da listagem ativa e a execução diária verifica encerramentos sem apagar o histórico. Erros de uma fonte permitem continuar com as demais.
 11. **Fluxo Radar → Kanban**. O selo **Atualizada hoje** e o filtro **Hoje** usam a execução do Radar do dia em São Paulo. Salvar uma vaga cria e vincula o rascunho em uma transação. Vagas salvas ficam no Kanban e saem de Portais de Vagas. O analisador abre com o texto disponível da fonte em um campo editável, tanto a partir do Radar quanto do Kanban. Para novas vagas de Himalayas e Jobicy, o Radar guarda a descrição fornecida pela fonte e usa até 1.200 caracteres na triagem preliminar. Se a fonte só fornecer um resumo, o analisador usa o resumo. A geração grava o texto revisado, a análise, os scores e uma versão do currículo na mesma candidatura. Um rascunho avança para **Currículo Gerado**. Etapas posteriores são preservadas. A coluna **Vaga encerrada** é uma etapa manual de acompanhamento.
+12. **Workspace mobile**. Até 768 px, a navegação inferior oferece acesso aos módulos principais e o menu **Mais** respeita o perfil de acesso. A prévia usa leitura contínua com controle das seções e seleção do layout de exportação. O Kanban apresenta as etapas em uma lista vertical com filtro e seletor de status no cartão. O dossiê oferece um seletor de seção. Os gráficos mantêm os valores em listas legíveis no celular, e o painel do supervisor apresenta os usuários em cartões. O quadro e a prévia A4 permanecem disponíveis no desktop.
 
 ---
 
@@ -501,6 +503,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-13 | Codex | Adaptados navegação, currículo, candidaturas, painéis, formulários e dossiê para telas estreitas. Adicionada regressão Playwright com interação por toque e larguras de 320 e 390 px. |
 | 2026-12-13 | Codex | Adicionada a atualização manual do dossiê com os dados atuais e preservação da versão salva durante o processamento ou em caso de falha. |
 | 2026-12-13 | Codex | Persistidos os dossiês de Dicas & Vaga por candidatura e reaproveitado o resultado após reabrir o CRM. |
 | 2026-12-13 | Codex | Pré-preenchida a descrição editável no analisador pelo Radar e Kanban. Preservado o texto fornecido por Himalayas e Jobicy para análise individual. |

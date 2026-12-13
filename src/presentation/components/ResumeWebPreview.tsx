@@ -1,12 +1,13 @@
 import React from "react";
 import styled from "styled-components";
 import type { ResumeData } from "../../domain/entities/Resume";
+import { normalizeLegacyResumeName } from "../../shared/utils/resumeName";
 
 interface ResumeWebPreviewProps {
   data: ResumeData;
 }
 
-const Sheet = styled.div`
+const ReadingSheetStl = styled.article`
   width: 100%;
   max-width: 800px;
   background-color: #ffffff;
@@ -21,9 +22,18 @@ const Sheet = styled.div`
   margin: 0 auto;
   overflow: hidden;
 
-  @media (max-width: 600px) {
-    padding: 48px 16px 36px 16px;
-    font-size: 0.8rem;
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 20px 16px;
+    font-size: 0.95rem;
+    line-height: 1.55;
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    border-radius: 12px;
+    box-shadow: none;
+    > [aria-hidden="true"] { display: none; }
+    p, li { font-size: 0.94rem; }
+    p { text-align: start; }
+    h1, h2, h3, h4 { line-height: 1.28; }
+    section + section { margin-top: 20px; }
   }
 `;
 
@@ -306,9 +316,9 @@ const ProjectItem = styled.div`
 
 export const ResumeWebPreview: React.FC<ResumeWebPreviewProps> = ({ data }) => {
   return (
-    <Sheet>
+    <ReadingSheetStl aria-label="Currículo em modo leitura">
       {/* 1. Topo Geométrico */}
-      <TopDecoration>
+      <TopDecoration aria-hidden="true">
         <div className="grey-bar" />
         <div className="black-block-1" />
         <div className="black-block-2" />
@@ -317,7 +327,7 @@ export const ResumeWebPreview: React.FC<ResumeWebPreviewProps> = ({ data }) => {
       </TopDecoration>
 
       {/* 2. Rodapé Geométrico */}
-      <BottomDecoration>
+      <BottomDecoration aria-hidden="true">
         <div className="black-bar" />
         <div className="grey-block-1" />
         <div className="grey-block-2" />
@@ -326,7 +336,7 @@ export const ResumeWebPreview: React.FC<ResumeWebPreviewProps> = ({ data }) => {
 
       {/* 3. Cabeçalho */}
       <Header>
-        <FullName>{data.personalInfo.fullName.toUpperCase()}</FullName>
+        <FullName>{normalizeLegacyResumeName(data.personalInfo.fullName)}</FullName>
         <TargetRole>{data.personalInfo.targetRoleOrTags.toUpperCase()}</TargetRole>
         <ContactInfo>
           {data.personalInfo.age && <div>{data.personalInfo.age.toUpperCase()}</div>}
@@ -339,10 +349,12 @@ export const ResumeWebPreview: React.FC<ResumeWebPreviewProps> = ({ data }) => {
       <Divider />
 
       {/* 4. Resumo Profissional */}
-      <Section>
-        <SectionTitle>RESUMO PROFISSIONAL</SectionTitle>
-        <Summary>{data.summary}</Summary>
-      </Section>
+      {Boolean(data.summary?.trim()) && (
+        <Section>
+          <SectionTitle>RESUMO PROFISSIONAL</SectionTitle>
+          <Summary>{data.summary}</Summary>
+        </Section>
+      )}
 
       {/* 5. Experiências Profissionais */}
       {data.experiences.length > 0 && (
@@ -475,6 +487,6 @@ export const ResumeWebPreview: React.FC<ResumeWebPreviewProps> = ({ data }) => {
           </p>
         </Section>
       )}
-    </Sheet>
+    </ReadingSheetStl>
   );
 };

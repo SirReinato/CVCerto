@@ -28,6 +28,13 @@ const CardStl = styled.div`
   display: flex;
   flex-direction: column;
   gap: 16px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    margin: var(--mobile-gutter);
+    padding: 14px;
+    gap: 14px;
+    button { white-space: normal; }
+  }
 `;
 
 const FormGroupStl = styled.div`
@@ -85,6 +92,11 @@ const SubmitButtonStl = styled.button`
   &:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    width: 100%;
+    justify-content: center;
   }
 `;
 

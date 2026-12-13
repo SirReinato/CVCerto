@@ -681,3 +681,80 @@ test.describe("Radar Diário de Vagas IA", () => {
     await expect(descriptionTextarea).toHaveValue("");
   });
 });
+
+
+test.describe("Workspace mobile", () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 720 } });
+
+  test("navega por toque, lê o currículo, filtra etapas e abre o dossiê", async ({ page }) => {
+    await setupAuthenticatedRadarMocks(page);
+    await page.goto("/");
+    const assertPageFits = async () => {
+      await expect.poll(() => page.evaluate(() =>
+        document.documentElement.scrollWidth - document.documentElement.clientWidth
+      )).toBeLessThanOrEqual(1);
+    };
+
+    const navigation = page.getByRole("navigation", { name: "Navegação principal" });
+    const mobileResume = page.getByRole("article", { name: "Currículo em modo leitura" });
+    await expect(mobileResume.getByRole("heading", { name: "Pessoa Teste" })).toBeVisible();
+    await expect(page.locator("#resume-page-1")).toBeHidden();
+    await expect(page.getByLabel("Layout do PDF")).toBeVisible();
+    await page.getByLabel("Layout do PDF").selectOption("dev");
+    await page.getByRole("button", { name: "Opções do currículo" }).tap();
+    await expect(page.getByRole("heading", { name: "Visibilidade de Seções" })).toBeVisible();
+    await page.getByRole("button", { name: "Opções do currículo" }).tap();
+    await page.getByRole("button", { name: "Mais opções de exportação para ATS" }).tap();
+    await expect(page.getByRole("button", { name: "Copiar Texto Limpo para ATS" })).toBeVisible();
+    await assertPageFits();
+    await page.getByRole("button", { name: "Mais opções de exportação para ATS" }).tap();
+
+    await navigation.getByRole("button", { name: "Portais de Vagas" }).tap();
+    const radar = page.getByTestId("daily-ai-jobs-radar");
+    await expect(radar).toBeVisible();
+    const radarCard = radar.getByTestId("radar-card-item-1");
+    await expect(radarCard).toBeVisible();
+    await assertPageFits();
+    await radarCard.getByRole("button", { name: "Salvar no Kanban" }).tap();
+    await expect(radarCard).toHaveCount(0);
+
+    await navigation.getByRole("button", { name: "CRM Candidaturas" }).tap();
+    await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption("rascunho");
+    await expect(page.getByRole("heading", { name: "Rascunho", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Vaga encerrada", exact: true })).toBeHidden();
+    await assertPageFits();
+    await page.getByRole("button", { name: "Dicas & Vaga" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Dossiê de entrevista" });
+    await dialog.getByRole("button", { name: "Gerar dossiê de entrevista" }).tap();
+    await expect(dialog.getByText("Diagnóstico salvo da candidatura")).toBeVisible();
+    await dialog.getByLabel("Seção do dossiê").selectOption("scripts");
+    await expect(dialog.getByText('"Pitch"', { exact: true })).toBeVisible();
+    await assertPageFits();
+    await dialog.getByRole("button", { name: "Fechar Modal" }).tap();
+
+    await page.getByRole("combobox", { name: /Etapa da candidatura/ }).selectOption("vaga_encerrada");
+    await page.getByRole("combobox", { name: "Etapa", exact: true }).selectOption("vaga_encerrada");
+    await expect(page.getByRole("heading", { name: "Engenheiro de IA Sênior", exact: true })).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await navigation.getByRole("button", { name: "Analisar Vaga com IA" }).tap();
+    await page.getByPlaceholder(/Cole aqui os requisitos/).fill("Descrição para análise pelo celular");
+    await expect(page.getByRole("button", { name: "Analisar Vaga e Calcular Match" })).toBeEnabled();
+    await assertPageFits();
+
+    const more = navigation.getByRole("button", { name: "Mais", exact: true });
+    for (const [tab, content] of [
+      ["Dashboard", "Total de Candidaturas"],
+      ["Editar Perfil Mestre", "Dados Pessoais"],
+      ["Nova Habilidade", "Nova Habilidade"],
+      ["Disparo Outlook", "Outlook"],
+      ["Painel Supervisor", "Painel do Supervisor"],
+    ]) {
+      await more.tap();
+      await navigation.getByRole("button", { name: tab, exact: true }).tap();
+      await expect(page.getByRole("main").getByText(content, { exact: false }).first()).toBeVisible();
+      await expect(more).toHaveAttribute("aria-expanded", "false");
+      await assertPageFits();
+    }
+  });
+});

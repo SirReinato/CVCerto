@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 import styled, { keyframes } from "styled-components";
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from "lucide-react";
+import { theme } from "../theme/theme";
 
 export type ToastType = "success" | "error" | "info" | "warning";
 
@@ -34,7 +35,7 @@ const slideIn = keyframes`
   }
 `;
 
-const ToastViewport = styled.div`
+const ToastViewportStl = styled.div`
   position: fixed;
   bottom: 24px;
   right: 24px;
@@ -48,6 +49,13 @@ const ToastViewport = styled.div`
 
   @media print {
     display: none !important;
+  }
+
+  @media (max-width: ${theme.breakpoints.tablet}) {
+    bottom: calc(var(--mobile-nav-offset) + 8px);
+    inset-inline: var(--mobile-gutter);
+    width: auto;
+    margin-inline: auto;
   }
 `;
 
@@ -203,7 +211,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       value={{ showToast, showSuccess, showError, showInfo, showWarning, removeToast }}
     >
       {children}
-      <ToastViewport>
+      <ToastViewportStl>
         {toasts.map((toast) => (
           <ToastCard key={toast.id} $type={toast.type}>
             <div className="toast-icon">
@@ -228,7 +236,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             </button>
           </ToastCard>
         ))}
-      </ToastViewport>
+      </ToastViewportStl>
     </ToastContext.Provider>
   );
 };

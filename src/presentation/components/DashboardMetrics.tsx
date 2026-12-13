@@ -12,15 +12,22 @@ import {
   Cell,
 } from "recharts";
 import type { ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
+import { useMobileViewport } from "../../shared/utils/useMobileViewport";
 
 interface DashboardMetricsProps {
   applications: ApplicationItem[];
 }
 
-const Grid = styled.div`
+const GridStl = styled.div`
   display: flex;
   flex-direction: column;
   gap: 20px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: var(--mobile-gutter);
+    gap: 12px;
+    min-width: 0;
+  }
 `;
 
 const KPIContainer = styled.div`
@@ -67,7 +74,7 @@ const ChartsRow = styled.div`
   }
 `;
 
-const ChartCard = styled.div`
+const ChartCardStl = styled.div`
   background-color: #ffffff;
   border-radius: 8px;
   padding: 20px;
@@ -79,11 +86,38 @@ const ChartCard = styled.div`
     color: #1e1e1e;
     font-weight: 700;
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    min-width: 0;
+    padding: 12px;
+  }
+`;
+
+const DesktopChartStl = styled.div`
+  width: 100%;
+  height: 260px;
+`;
+
+const MobileMetricsStl = styled.dl`
+  display: grid;
+  gap: 8px;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+    color: #334155;
+  }
+
+  dd { font-weight: 700; }
 `;
 
 const COLORS = ["#1976D2", "#7B1FA2", "#388E3C", "#D32F2F", "#FFA000"];
 
 export const DashboardMetrics: React.FC<DashboardMetricsProps> = ({ applications }) => {
+  const isMobile = useMobileViewport();
   const total = applications.length;
   const interviews = applications.filter((a) =>
     a.status.includes("entrevista") || a.status === "aprovado"
@@ -98,17 +132,17 @@ export const DashboardMetrics: React.FC<DashboardMetricsProps> = ({ applications
   }, {} as Record<string, number>);
 
   const barData = Object.keys(statusCounts).map((status) => ({
-    name: status.replace("_", " "),
+    name: status.replaceAll("_", " "),
     total: statusCounts[status],
   }));
 
   const pieData = [
-    { name: "Entrevistas", value: interviews || 1 },
-    { name: "Outros", value: Math.max(0, total - interviews) || 1 },
+    { name: "Entrevistas", value: interviews },
+    { name: "Outros", value: Math.max(0, total - interviews) },
   ];
 
   return (
-    <Grid>
+    <GridStl>
       <KPIContainer>
         <KPICard $border="#1976D2">
           <div className="label">Total de Candidaturas</div>
@@ -132,23 +166,27 @@ export const DashboardMetrics: React.FC<DashboardMetricsProps> = ({ applications
       </KPIContainer>
 
       <ChartsRow>
-        <ChartCard>
+        <ChartCardStl>
           <h3>Candidaturas por Etapa do Processo</h3>
-          <div style={{ width: "100%", height: 260 }}>
+          {barData.length === 0 && <p>Nenhuma candidatura registrada.</p>}
+          {barData.length > 0 && !isMobile && <DesktopChartStl>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={barData.length > 0 ? barData : [{ name: "Rascunho", total: 1 }]}>
+              <BarChart data={barData}>
                 <XAxis dataKey="name" fontSize={11} />
                 <YAxis allowDecimals={false} fontSize={11} />
                 <Tooltip />
                 <Bar dataKey="total" fill="#1E1E1E" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
-          </div>
-        </ChartCard>
+          </DesktopChartStl>}
+          {barData.length > 0 && isMobile && <MobileMetricsStl>
+            {barData.map(({ name, total }) => <div key={name}><dt>{name}</dt><dd>{total}</dd></div>)}
+          </MobileMetricsStl>}
+        </ChartCardStl>
 
-        <ChartCard>
+        <ChartCardStl>
           <h3>Proporção de Avanço</h3>
-          <div style={{ width: "100%", height: 260 }}>
+          {!!total && !isMobile && <DesktopChartStl>
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -167,9 +205,12 @@ export const DashboardMetrics: React.FC<DashboardMetricsProps> = ({ applications
                 <Tooltip />
               </PieChart>
             </ResponsiveContainer>
-          </div>
-        </ChartCard>
+          </DesktopChartStl>}
+          {isMobile && <MobileMetricsStl>
+            {pieData.map(({ name, value }) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+          </MobileMetricsStl>}
+        </ChartCardStl>
       </ChartsRow>
-    </Grid>
+    </GridStl>
   );
 };

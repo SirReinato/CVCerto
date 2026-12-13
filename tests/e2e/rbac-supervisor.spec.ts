@@ -569,5 +569,11 @@ test.describe("RBAC, Gates de Acesso e Painel do Supervisor", () => {
     await expect(page.getByText("Amigo Convidado")).toBeVisible();
     await expect(page.getByText("4 / 10")).toBeVisible();
     await expect(page.getByRole("button", { name: "Novo Usuário" })).toBeVisible();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.getByRole("button", { name: "Mais", exact: true })).toBeVisible();
+    await expect(page.getByText("Amigo Convidado")).toBeVisible();
+    await expect(page.getByText("4 / 10")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 });

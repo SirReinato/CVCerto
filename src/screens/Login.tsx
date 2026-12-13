@@ -4,17 +4,18 @@ import { useNavigate } from "react-router-dom";
 import { Lock, Mail, AlertCircle, ArrowRight, FileCheck } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
-const PageContainer = styled.div`
+const PageContainerStl = styled.div`
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: #f7f1de;
-  padding: 24px 16px;
+  padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 `;
 
-const Card = styled.div`
+const LoginCardStl = styled.div`
   width: 100%;
   max-width: 440px;
   background-color: #ffffff;
@@ -22,6 +23,10 @@ const Card = styled.div`
   padding: 36px 32px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
   border: 1px solid #ebe5d5;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.celular}) {
+    padding: 24px 18px;
+  }
 `;
 
 const Header = styled.div`
@@ -195,8 +200,8 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <PageContainer>
-      <Card>
+    <PageContainerStl>
+      <LoginCardStl>
         <Header>
           <div className="logo-icon">
             <FileCheck size={26} />
@@ -224,6 +229,8 @@ export const Login: React.FC = () => {
               <input
                 id="email"
                 type="email"
+                autoComplete="username"
+                autoCapitalize="none"
                 placeholder="seu.email@outlook.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -239,6 +246,7 @@ export const Login: React.FC = () => {
               <input
                 id="password"
                 type="password"
+                autoComplete={isRegistering ? "new-password" : "current-password"}
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -285,8 +293,8 @@ export const Login: React.FC = () => {
             ? "Já possui uma conta? Faça login"
             : "Primeiro acesso? Crie sua conta com e-mail e senha"}
         </ToggleMode>
-      </Card>
-    </PageContainer>
+      </LoginCardStl>
+    </PageContainerStl>
   );
 };
 

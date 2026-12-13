@@ -12,4 +12,17 @@ test.describe("Rotas principais do CVCerto", () => {
     await expect(page).toHaveURL(/\/login/);
     await expect(page.locator("form")).toBeVisible();
   });
+
+  test("mantém login e cadastro operáveis a 320 px", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto("/login");
+    const email = page.getByLabel("E-mail");
+    const password = page.getByLabel("Senha");
+    await expect(email).toHaveAttribute("autocomplete", "username");
+    await expect(password).toHaveAttribute("autocomplete", "current-password");
+    expect(await email.evaluate(field => getComputedStyle(field).fontSize)).toBe("16px");
+    await page.getByRole("button", { name: /crie sua conta/i }).click();
+    await expect(password).toHaveAttribute("autocomplete", "new-password");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
 });

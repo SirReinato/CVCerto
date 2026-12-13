@@ -32,11 +32,16 @@ interface NewSkillViewProps {
   onGoToPreview?: () => void;
 }
 
-const Container = styled.div`
+const ContainerStl = styled.div`
   display: flex;
   flex-direction: column;
   gap: 24px;
   padding: 8px 4px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: var(--mobile-gutter);
+    gap: 14px;
+  }
 `;
 
 const HeaderBanner = styled.div`
@@ -110,7 +115,7 @@ const HeaderBanner = styled.div`
   }
 `;
 
-const MainCard = styled.div`
+const MainCardStl = styled.div`
   background-color: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
@@ -119,6 +124,10 @@ const MainCard = styled.div`
   display: flex;
   flex-direction: column;
   gap: 20px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    padding: 14px;
+  }
 `;
 
 const DropZone = styled.div<{ $isDragging?: boolean; $hasFile?: boolean }>`
@@ -376,7 +385,7 @@ const CurrentCatalogSection = styled.div`
 
   .catalog-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: 12px;
   }
 `;
@@ -571,7 +580,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
   };
 
   return (
-    <Container>
+    <ContainerStl>
       {/* Header Banner */}
       <HeaderBanner>
         <div className="title-area">
@@ -596,7 +605,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
       </HeaderBanner>
 
       {/* Formulário de Envio */}
-      <MainCard>
+      <MainCardStl>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <BookmarkPlus size={20} color="#0284c7" />
           <h3 style={{ margin: 0, fontSize: "1.1rem", fontWeight: 700, color: "#0f172a" }}>
@@ -687,7 +696,7 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
           <Sparkles size={16} />
           {isAnalyzing ? "Analisando com Gemini IA..." : "Analisar Conquista e Estruturar Fatos"}
         </PrimaryButton>
-      </MainCard>
+      </MainCardStl>
 
       {/* Card de Resultado da IA */}
       {analyzedResult && (
@@ -874,6 +883,6 @@ export const NewSkillView: React.FC<NewSkillViewProps> = ({
           ))}
         </div>
       </CurrentCatalogSection>
-    </Container>
+    </ContainerStl>
   );
 };

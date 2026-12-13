@@ -54,7 +54,7 @@ const pulseAnimation = keyframes`
   }
 `;
 
-const FloatingLoadingToast = styled.div`
+const FloatingLoadingToastStl = styled.div`
   position: fixed;
   bottom: 24px;
   right: 24px;
@@ -95,9 +95,16 @@ const FloatingLoadingToast = styled.div`
       color: #bbbbbb;
     }
   }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    bottom: calc(var(--mobile-nav-offset) + 8px);
+    inset-inline: var(--mobile-gutter);
+    margin-inline: auto;
+    pointer-events: none;
+  }
 `;
 
-const Card = styled.div`
+const CardStl = styled.div`
   background-color: #ffffff;
   border-radius: 8px;
   padding: 24px;
@@ -105,6 +112,16 @@ const Card = styled.div`
   display: flex;
   flex-direction: column;
   gap: 20px;
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.tablet}) {
+    margin: var(--mobile-gutter);
+    padding: 14px;
+    gap: 14px;
+    h2 { line-height: 1.3; }
+    h2 svg { flex-shrink: 0; }
+    textarea { min-height: 160px; }
+    form > button { width: 100%; justify-content: center; }
+  }
 `;
 
 const FormGroup = styled.div`
@@ -322,7 +339,7 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
   };
 
   return (
-    <Card>
+    <CardStl>
       <ProfileReadinessBanner
         missingFields={readiness.missingFields}
         onGoToProfile={() => onGoToProfile?.()}
@@ -583,7 +600,7 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
       )}
 
       {isAnalyzing && (
-        <FloatingLoadingToast>
+        <FloatingLoadingToastStl>
           <div className="icon-wrapper">
             <Hourglass size={24} />
           </div>
@@ -591,9 +608,9 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
             <strong>Inteligência Artificial Analisando Vaga...</strong>
             <span>Cruzando requisitos com seu perfil e gerando estratégia ATS</span>
           </div>
-        </FloatingLoadingToast>
+        </FloatingLoadingToastStl>
       )}
-    </Card>
+    </CardStl>
   );
 };
 export default JobAnalyzer;

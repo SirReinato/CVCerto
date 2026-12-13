@@ -76,4 +76,10 @@ O selo **Atualizada hoje** identifica as vagas triadas na execução do dia em S
 
 Em bancos existentes, aplique `006_radar_kanban_workflow.sql` antes de publicar o frontend com esse fluxo.
 
+## Uso no celular
+
+A barra inferior dá acesso ao currículo, à análise e ao Kanban. Supervisores também têm acesso direto aos Portais de Vagas. O menu **Mais** reúne as demais funções disponíveis para a conta.
+
+O currículo abre em modo leitura, com o seletor de layout do PDF e as opções do currículo disponíveis na mesma tela. No Kanban, use **Etapa** para filtrar a lista e o seletor do cartão para mover a candidatura. Em **Dicas & Vaga**, escolha a seção do dossiê no menu do próprio modal.
+
 O frontend e as Edge Functions registram durações e um identificador aleatório de correlação. O [roteiro de validação](./00-anything/05%20-%20melhorias-desempenho%202026-12-03/validacao.md) documenta as medições e o cálculo de percentis.
