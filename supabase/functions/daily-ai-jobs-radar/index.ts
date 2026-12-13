@@ -503,7 +503,7 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
           location_raw: candidate.locationRaw,
           work_model: candidate.workModel,
           is_brasilia_df: candidate.isBrasiliaDf,
-          summary_snippet: candidate.summarySnippet,
+          summary_snippet: candidate.sourceDescription ?? candidate.summarySnippet,
           source_url: candidate.sourceUrl,
           published_at: candidate.publishedAt,
           expires_at: candidate.expiresAt ?? null,

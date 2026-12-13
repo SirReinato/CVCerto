@@ -262,7 +262,6 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
   const [jobDescription, setJobDescription] = useState(() => initialDraft?.jobDescription ?? "");
   const [draftWorkModel] = useState<WorkModel | undefined>(() => initialDraft?.workModel);
   const [applicationId] = useState(() => initialDraft?.applicationId);
-  const [preliminaryDescription] = useState(() => initialDraft?.preliminaryDescription);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<JobAnalysis | null>(null);
@@ -351,7 +350,7 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
           <FileSearch size={22} /> Analisador Inteligente de Vagas (Gemini AI)
         </h2>
         <p style={{ margin: 0, fontSize: "0.85rem", color: "#666666" }}>
-          Cole a descrição da vaga (LinkedIn, Gupy, etc.). A IA identificará palavras-chave ATS,
+          Revise a descrição preenchida ou cole o texto do anúncio. A IA identificará palavras-chave ATS,
           requisitos e calculará o match real contra o seu Perfil Mestre sem inventar experiências.
         </p>
       </div>
@@ -399,12 +398,6 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
 
         <FormGroup>
           <label>Texto Completo da Vaga *</label>
-          {preliminaryDescription && (
-            <details>
-              <summary>Ver resumo do Radar</summary>
-              <p>{preliminaryDescription}</p>
-            </details>
-          )}
           <textarea
             placeholder="Cole aqui os requisitos, atribuições e diferenciais copiados do anúncio da vaga..."
             value={jobDescription}

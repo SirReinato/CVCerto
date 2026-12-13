@@ -14,6 +14,7 @@ export interface NormalizedCandidateJob {
   companyName: string;
   locationRaw: string;
   summarySnippet: string;
+  sourceDescription?: string;
   sourceUrl: string;
   publishedAt: string | null;
   expiresAt?: string;

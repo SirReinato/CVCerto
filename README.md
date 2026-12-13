@@ -72,7 +72,7 @@ A análise de vaga entrega aderência, requisitos ATS e carta. No CRM, **Dicas &
 
 Ao reabrir **Portais de Vagas** após uma execução concluída, o Radar consulta os itens atuais e reaproveita a execução da data em São Paulo. O botão de nova tentativa aparece quando a execução registrada falha.
 
-O selo **Atualizada hoje** identifica as vagas triadas na execução do dia em São Paulo. Use o filtro **Hoje** para ver apenas esse lote. **Salvar no Kanban** tira a vaga do Radar e a coloca em **Rascunho** no CRM. No card, use **Analisar vaga**, abra o anúncio para copiar a descrição completa e gere o currículo otimizado. A versão fica na mesma candidatura e o rascunho avança para **Currículo Gerado**. Quando a empresa encerrar o anúncio, mova o card para **Vaga encerrada**.
+O selo **Atualizada hoje** identifica as vagas triadas na execução do dia em São Paulo. Use o filtro **Hoje** para ver apenas esse lote. **Salvar no Kanban** tira a vaga do Radar e a coloca em **Rascunho** no CRM. Tanto no Radar quanto no Kanban, o analisador preenche a descrição com o texto disponível e permite que você o edite antes de analisar. Nas novas vagas de Himalayas e Jobicy, o Radar preserva a descrição fornecida pela fonte quando disponível. Anúncios que só oferecem um resumo e vagas antigas usam o texto armazenado. O currículo otimizado fica na mesma candidatura e o rascunho avança para **Currículo Gerado**. Quando a empresa encerrar o anúncio, mova o card para **Vaga encerrada**.
 
 Em bancos existentes, aplique `006_radar_kanban_workflow.sql` antes de publicar o frontend com esse fluxo.
 

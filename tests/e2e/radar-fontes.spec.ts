@@ -33,13 +33,14 @@ test("Himalayas mantém o link original e aceita vagas abertas no Brasil", async
 });
 
 test("Jobicy mantém atribuição e só aceita localização remota elegível ao Brasil", async () => {
+  const description = `${"Handle incident triage. ".repeat(60)}Monitor third-party alerts.`;
   const job = {
     id: 42,
     url: "https://jobicy.com/jobs/42-support",
     jobTitle: "Technical Support Engineer",
     companyName: "Remote Example",
     jobGeo: "United States, LATAM",
-    jobDescription: "<p>Handle incident triage</p>",
+    jobDescription: `<p>${description}</p>`,
     pubDate: new Date().toISOString(),
     jobLevelSlugs: ["junior"],
   };
@@ -52,5 +53,9 @@ test("Jobicy mantém atribuição e só aceita localização remota elegível ao
   ] }));
   const jobs = await source.fetchJobs({ keywords: "support" });
   expect(jobs).toHaveLength(1);
-  expect(jobs[0]).toMatchObject({ source: "jobicy", sourceUrl: job.url, seniority: "junior" });
+  expect(jobs[0]).toMatchObject({
+    source: "jobicy", sourceUrl: job.url, seniority: "junior",
+    summarySnippet: description.slice(0, 1200),
+    sourceDescription: description,
+  });
 });

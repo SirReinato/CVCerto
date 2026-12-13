@@ -371,15 +371,12 @@ export const Home: React.FC = () => {
 
   const handleAnalyzeApplication = async (app: ApplicationItem) => {
     const details = await JobApplicationsRepository.getApplicationDetails(app);
-    const description = details.jobs?.raw_description ?? "";
-    const isPreliminary = app.status === "rascunho" && !details.analysis;
     handleSendRadarToAnalyzer({
       applicationId: app.id,
       jobTitle: details.jobs?.title || "Vaga Cadastrada",
       companyName: details.jobs?.companies?.name || "Empresa Confidencial",
       sourceUrl: details.jobs?.source_url ?? "",
-      jobDescription: isPreliminary ? "" : description,
-      preliminaryDescription: isPreliminary ? description : undefined,
+      jobDescription: details.jobs?.raw_description ?? "",
       workModel: app.work_model ?? undefined,
     });
   };

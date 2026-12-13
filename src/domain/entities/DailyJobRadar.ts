@@ -61,7 +61,6 @@ export interface RadarTriggerResponse {
 
 export interface RadarJobDraft {
   applicationId?: string;
-  preliminaryDescription?: string;
   jobTitle: string;
   companyName: string;
   sourceUrl: string;

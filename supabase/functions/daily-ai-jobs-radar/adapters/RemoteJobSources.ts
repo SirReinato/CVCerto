@@ -1,5 +1,5 @@
 import type { JobFetchOptions, JobSourceAdapter, NormalizedCandidateJob } from "./JobSourceAdapter.ts";
-import { normalizeText } from "../filters/deterministicFilter.ts";
+import { normalizeText, RADAR_REMOTE_SNIPPET_LENGTH } from "../filters/deterministicFilter.ts";
 
 const HIMALAYAS = "https://himalayas.app";
 const JOBICY = "https://jobicy.com";
@@ -116,11 +116,13 @@ export class HimalayasAdapter implements JobSourceAdapter {
       if (Array.isArray(countries) && countries.length && !countries.some((entry) =>
         ["brazil", "brasil", "br"].includes(normalizeText(text(entry))))) return [];
       if (Array.isArray(timezones) && timezones.length && !timezones.includes(-3)) return [];
+      const sourceDescription = plainText(job.description);
       return [{
         source: this.sourceName, externalId: guid, sourceUrl: application, title,
         companyName: plainText(job.companyName) || "Empresa Confidencial",
         locationRaw: "Remoto · Brasil",
-        summarySnippet: (plainText(job.description) || plainText(job.excerpt)).slice(0, 1200),
+        sourceDescription: sourceDescription || undefined,
+        summarySnippet: (sourceDescription || plainText(job.excerpt)).slice(0, RADAR_REMOTE_SNIPPET_LENGTH),
         publishedAt: date(job.pubDate)?.toISOString() ?? null, expiresAt: ends.toISOString(),
         seniority: seniority(job.seniority),
       }];
@@ -160,11 +162,13 @@ export class JobicyAdapter implements JobSourceAdapter {
       const ends = date(job.expiryDate);
       if (!acceptsBrazil || restrictsBrazil || !url || !title || !Number.isSafeInteger(job.id) ||
           Number(job.id) <= 0 || !published || (ends && ends.getTime() <= now)) return [];
+      const sourceDescription = plainText(job.jobDescription);
       return [{
         source: this.sourceName, externalId: String(job.id), sourceUrl: url, title,
         companyName: plainText(job.companyName) || "Empresa Confidencial",
         locationRaw: "Remoto · Brasil",
-        summarySnippet: (plainText(job.jobDescription) || plainText(job.jobExcerpt)).slice(0, 1200),
+        sourceDescription: sourceDescription || undefined,
+        summarySnippet: (sourceDescription || plainText(job.jobExcerpt)).slice(0, RADAR_REMOTE_SNIPPET_LENGTH),
         publishedAt: published.toISOString(),
         expiresAt: ends?.toISOString() ?? new Date(published.getTime() + 30 * 24 * hour).toISOString(),
         seniority: seniority(job.jobLevelSlugs),

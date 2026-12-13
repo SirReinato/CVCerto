@@ -520,10 +520,11 @@ test.describe("Radar Diário de Vagas IA", () => {
       .toHaveAttribute("href", "https://example.com/vaga-ia-remoto");
     const description = "Atuar com desenvolvimento de sistemas em TypeScript em uma equipe de produto.";
     const descriptionInput = page.getByPlaceholder(/Cole aqui os requisitos/);
-    await expect(descriptionInput).toHaveValue("");
-    await expect(page.getByRole("button", { name: "Analisar Vaga e Calcular Match" })).toBeDisabled();
+    await expect(descriptionInput).toHaveValue("Atuação com LLMs, RAG e TypeScript.");
     await descriptionInput.fill(description);
+    const analysisRequest = page.waitForRequest("**/functions/v1/analyze-job");
     await page.getByRole("button", { name: "Analisar Vaga e Calcular Match" }).click();
+    expect((await analysisRequest).postDataJSON().jobDescription).toBe(description);
     await page.getByRole("button", { name: /Gerar Currículo Otimizado/i }).click();
 
     await expect(page.getByRole("combobox")).toHaveValue("curriculo_gerado");
@@ -559,7 +560,7 @@ test.describe("Radar Diário de Vagas IA", () => {
     await expect(titleInput).toHaveValue("Engenheiro de IA Sênior");
     await expect(companyInput).toHaveValue("TechIA Brasil");
     await expect(urlInput).toHaveValue("https://example.com/vaga-ia-remoto");
-    await expect(descriptionTextarea).toHaveValue(/Resumo preliminar/i);
+    await expect(descriptionTextarea).toHaveValue("Atuação com LLMs, RAG e TypeScript.");
 
     await page.getByRole("button", { name: /Portais de Vagas/i }).click();
     await page.getByRole("button", { name: /Analisar Vaga com IA/i }).click();

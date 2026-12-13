@@ -1,5 +1,7 @@
 import type { NormalizedCandidateJob } from "../adapters/JobSourceAdapter.ts";
 
+export const RADAR_REMOTE_SNIPPET_LENGTH = 1200;
+
 export type WorkModel = "presencial" | "hibrido" | "remoto";
 export type RadarFitCategory = "aderente" | "adaptavel" | "baixa_aderencia";
 

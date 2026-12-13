@@ -23,14 +23,19 @@ import type {
 import { DailyJobRadarRepository } from "../../infrastructure/supabase/DailyJobRadarRepository";
 import { isSafeHttpUrl, openSideBrowser } from "../../shared/utils/popupLauncher";
 import { useToast } from "../../context/ToastContext";
-import { getRadarWorkLocation } from "../../../supabase/functions/daily-ai-jobs-radar/filters/deterministicFilter";
+import {
+  getRadarWorkLocation,
+  RADAR_REMOTE_SNIPPET_LENGTH,
+} from "../../../supabase/functions/daily-ai-jobs-radar/filters/deterministicFilter";
 
 function eligibleRadarItems(items: DailyRadarItem[]): DailyRadarItem[] {
   const now = Date.now();
   return items.flatMap((item) => {
     if (item.triage_status === "salva_kanban" || item.triage_status === "descartada" || item.linked_application_id) return [];
     if (item.expires_at && Date.parse(item.expires_at) <= now) return [];
-    const eligibility = getRadarWorkLocation(item.location_raw, item.title, item.summary_snippet);
+    const isInternational = item.source === "himalayas" || item.source === "jobicy";
+    const summary = isInternational ? item.summary_snippet.slice(0, RADAR_REMOTE_SNIPPET_LENGTH) : item.summary_snippet;
+    const eligibility = getRadarWorkLocation(item.location_raw, item.title, summary);
     if (!eligibility) return [];
     return [{ ...item, work_model: eligibility.workModel, is_brasilia_df: eligibility.isBrasiliaDf }];
   });
@@ -527,7 +532,7 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
       jobTitle: item.title,
       companyName: item.company_name,
       sourceUrl: item.source_url,
-      jobDescription: `[Resumo preliminar da API — cole a descrição completa da vaga abaixo antes de analisar]\n\n${item.summary_snippet}`,
+      jobDescription: item.summary_snippet,
       workModel: item.work_model,
     });
   };
@@ -602,9 +607,8 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
             <div className="notice-text">
               <Info size={16} />
               <span>
-                <strong>Triagem preliminar:</strong> Os scores abaixo avaliam apenas o resumo
-                retornado pela API. Para gerar currículo sem alucinação, abra a vaga e cole a
-                descrição completa no <strong>JobAnalyzer</strong>.
+                <strong>Triagem preliminar:</strong> O analisador abre com o texto recebido da fonte.
+                Você pode conferir o anúncio e editar a descrição antes de analisar.
               </span>
             </div>
           </RadarNoticeStl>
