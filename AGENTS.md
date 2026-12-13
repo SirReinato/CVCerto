@@ -210,7 +210,8 @@ CVCerto/
 │   ├── 09 - fontes-remotas-radar 2026-12-10/ # Plano de integração das fontes públicas
 │   ├── 10 - fluxo radar kanban 2026-12-13/ # Etapas de implementação e critérios de aceitação
 │   ├── 11 - descricao preenchida radar 2026-12-13/ # Plano e critérios de aceitação
-│   └── 12 - dossie persistente 2026-12-13/ # Plano de persistência e teste de reabertura
+│   ├── 12 - dossie persistente 2026-12-13/ # Plano de persistência e teste de reabertura
+│   └── 13 - atualizar dossie manualmente 2026-12-13/ # Plano e validação da atualização sob demanda
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -360,7 +361,7 @@ main.tsx (PWA registerSW)
 3. **Estilização uniforme**: Novos componentes devem consumir `props.theme` via `ThemeProvider` e seguir estritamente o sufixo `Stl` sem imports de `.css` em `src/`.
 4. **Exportação Dupla (Visual + ATS)**: O sistema deve suportar visualização/exportação em PDF estilizado gerado no clique de exportação (`useResumePdfDownload.ts` e `ResumePDFTemplate.tsx`) e texto limpo otimizado para leitores ATS (`AtsTextFormatter.ts`). Os downloads em PDF usam `cv-primeiro.ultimo.pdf` com o nome do currículo exportado.
 
-5. **Análise de vaga e entrevista**: A análise inicial retorna aderência, requisitos e carta. **Dicas & Vaga** carrega o dossiê salvo junto aos detalhes da candidatura e também aceita dossiês legados guardados na análise. A Edge Function `analyze-job` valida a candidatura do usuário, procura um dossiê salvo antes de consumir cota e grava dossiês novos em `ai_generations` com o vínculo da candidatura. Uma nova geração usa uma unidade da cota para usuário comum.
+5. **Análise de vaga e entrevista**: A análise inicial retorna aderência, requisitos e carta. **Dicas & Vaga** carrega o dossiê mais recente da candidatura e também aceita dossiês legados guardados na análise. **Atualizar dossiê** usa a descrição salva e o Perfil Mestre atual sob demanda. A versão anterior permanece disponível durante o processamento e em caso de falha. A Edge Function `analyze-job` valida a candidatura do usuário, usa o resultado salvo em consultas comuns e grava novas versões em `ai_generations` antes de retorná-las. Cada nova geração usa uma unidade da cota para usuário comum.
 6. **Histórico de candidaturas**: A entrada lê resumos paginados. Detalhes, análises e versões de currículo são carregados nas ações que os consomem. As métricas do funil são calculadas com todos os resumos.
 7. **Layout Dev**: A prévia e o PDF A4 exibem os projetos do currículo ativo, derivado do Perfil Mestre, em até três cartões por linha entre o resumo e as experiências. Perfis sem projetos omitem a seção. Os dois seletores compartilham a escolha do layout e o PDF Dev da prévia respeita as seções visíveis. Ao baixar o CV de uma vaga no Kanban ou enviar uma candidatura pelo Outlook, títulos que indicam desenvolvimento selecionam automaticamente o layout Dev. O nome legado com letras espaçadas é compactado no cabeçalho Dev e para montar o nome do arquivo.
 
@@ -500,6 +501,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-13 | Codex | Adicionada a atualização manual do dossiê com os dados atuais e preservação da versão salva durante o processamento ou em caso de falha. |
 | 2026-12-13 | Codex | Persistidos os dossiês de Dicas & Vaga por candidatura e reaproveitado o resultado após reabrir o CRM. |
 | 2026-12-13 | Codex | Pré-preenchida a descrição editável no analisador pelo Radar e Kanban. Preservado o texto fornecido por Himalayas e Jobicy para análise individual. |
 | 2026-12-13 | Codex | Adicionados selo e filtro do dia no Radar, salvamento transacional no Kanban, análise e geração no mesmo card e coluna Vaga encerrada. |

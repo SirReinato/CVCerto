@@ -680,6 +680,11 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
           application={selectedAppModal}
           masterProfile={masterProfile}
           onClose={() => setSelectedAppModal(null)}
+          onDossierSaved={(interviewDossier) => {
+            setSelectedAppModal(current => current?.id === selectedAppModal.id
+              ? { ...current, interviewDossier }
+              : current);
+          }}
         />
       )}
 

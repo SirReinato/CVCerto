@@ -31,6 +31,7 @@ interface InterviewPrepModalProps {
   application: ApplicationItem;
   masterProfile: ResumeData;
   onClose: () => void;
+  onDossierSaved: (dossier: FullInterviewDossier) => void;
 }
 
 const OverlayStl = styled.div`
@@ -116,6 +117,38 @@ const ModalHeaderStl = styled.div`
       color: #ffffff;
       background: rgba(255, 255, 255, 0.1);
     }
+  }
+`;
+
+const DossierActionsStl = styled.div`
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.surface};
+  font-size: 0.8rem;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 1px solid ${({ theme }) => theme.colors.primary};
+    border-radius: 6px;
+    color: ${({ theme }) => theme.colors.primary};
+    background: transparent;
+    cursor: pointer;
+  }
+
+  button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+
+  [role="alert"] {
+    color: ${({ theme }) => theme.colors.danger};
   }
 `;
 
@@ -496,15 +529,14 @@ const ScoreBadge = styled.div<{ $score: number }>`
 `;
 
 export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => {
-  const { application, masterProfile, onClose } = props;
+  const { application, masterProfile, onClose, onDossierSaved } = props;
   const { refreshAccessProfile } = useAuth();
   const rawAnalysis = application.analysis ?? application.jobs?.analysis;
-  const [generated, setGenerated] = useState<FullInterviewDossier>();
+  const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const legacy = FullInterviewDossierSchema.safeParse(rawAnalysis?.interviewDossier);
-  const dossier = generated ?? application.interviewDossier ?? (legacy.success ? legacy.data : undefined);
-  if (dossier) return <InterviewDossierContent {...props} dossier={dossier} />;
+  const dossier = application.interviewDossier ?? (legacy.success ? legacy.data : undefined);
 
   const description = application.jobs?.raw_description?.trim();
   const isSynced = !application.id.startsWith("app_");
@@ -515,18 +547,35 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
     setBusy(true);
     setError("");
     try {
-      setGenerated(await AiJobAnalysisService.getDossier({
+      const nextDossier = await AiJobAnalysisService.getDossier({
         jobTitle: application.jobs?.title,
         companyName: application.jobs?.companies?.name,
         jobDescription: description,
         masterProfile,
-      }, application.id));
+      }, application.id, Boolean(dossier));
+      onDossierSaved(nextDossier);
+      setRevision(current => current + 1);
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Não foi possível gerar o dossiê. Tente novamente.");
+      const detail = failure instanceof Error ? failure.message : "Tente novamente.";
+      setError(dossier ? `O dossiê salvo continua disponível. ${detail}` : detail);
     } finally {
       setBusy(false);
       void refreshAccessProfile();
     }
+  }
+
+  if (dossier) {
+    return (
+      <InterviewDossierContent
+        key={revision}
+        dossier={dossier}
+        onClose={onClose}
+        onRefresh={description && isSynced ? () => void generate() : undefined}
+        refreshing={busy}
+        refreshed={revision > 0}
+        refreshError={error}
+      />
+    );
   }
 
   return (
@@ -569,7 +618,18 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
   );
 };
 
-const InterviewDossierContent: React.FC<InterviewPrepModalProps & { dossier: FullInterviewDossier }> = ({ dossier, onClose }) => {
+interface InterviewDossierContentProps {
+  dossier: FullInterviewDossier;
+  onClose: () => void;
+  onRefresh?: () => void;
+  refreshing: boolean;
+  refreshed: boolean;
+  refreshError: string;
+}
+
+const InterviewDossierContent: React.FC<InterviewDossierContentProps> = ({
+  dossier, onClose, onRefresh, refreshing, refreshed, refreshError,
+}) => {
   const [activeTab, setActiveTab] = useState<
     "diagnostico" | "scripts" | "star" | "sabatina" | "salario_perguntas" | "simulador"
   >("diagnostico");
@@ -684,6 +744,18 @@ const InterviewDossierContent: React.FC<InterviewPrepModalProps & { dossier: Ful
             <X size={20} />
           </button>
         </ModalHeaderStl>
+
+        <DossierActionsStl>
+          {onRefresh ? (
+            <button type="button" onClick={onRefresh} disabled={refreshing}>
+              <RotateCcw size={14} />
+              {refreshing ? "Atualizando dossiê…" : "Atualizar dossiê"}
+            </button>
+          ) : <span>Salve a descrição da vaga para atualizar o dossiê.</span>}
+          {refreshing && <span role="status">A versão salva continua disponível.</span>}
+          {!refreshing && refreshed && !refreshError && <span role="status">Dossiê salvo.</span>}
+          {refreshError && <span role="alert">{refreshError}</span>}
+        </DossierActionsStl>
 
         {/* Abas de Navegação (6 Tabs) */}
         <TabsNav>

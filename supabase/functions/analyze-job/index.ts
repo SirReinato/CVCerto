@@ -49,13 +49,17 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
       requestId: z.string().optional(),
       mode: z.enum(["analysis", "dossier"]).default("analysis"),
       applicationId: z.uuid().optional(),
+      refreshDossier: z.boolean().default(false),
     }).safeParse(await req.json().catch(() => null));
     if (!input.success) {
       const missingDescription = input.error.issues.some(issue => issue.path[0] === "jobDescription");
       return jsonResponse({ error: missingDescription ? "Descrição da vaga é obrigatória." : "Dados inválidos para análise." }, 400);
     }
-    const { jobTitle, companyName, jobDescription, masterProfile, mode, requestId } = input.data;
+    const { jobTitle, companyName, jobDescription, masterProfile, mode, requestId, refreshDossier } = input.data;
     const applicationId = mode === "dossier" ? input.data.applicationId : undefined;
+    if (refreshDossier && !applicationId) {
+      return jsonResponse({ error: "Uma candidatura é necessária para atualizar o dossiê." }, 400);
+    }
 
     timing.correlate(requestId);
     if (mode === "dossier") timing.setFlow("analyze-dossier");
@@ -69,7 +73,9 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
         .maybeSingle();
       if (accessError) throw accessError;
       if (!application) return jsonResponse({ error: "Candidatura não encontrada." }, 404);
+    }
 
+    if (applicationId && !refreshDossier) {
       const { data: saved, error: readError } = await timing.measure("dossier-cache", () =>
         auth.adminClient.from("ai_generations")
           .select("response")
