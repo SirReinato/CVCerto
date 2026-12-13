@@ -1,7 +1,8 @@
 import { supabase } from "./client";
-import type { ApplicationStatus, WorkModel } from "../../shared/types/database.types";
+import type { ApplicationStatus, Json, WorkModel } from "../../shared/types/database.types";
 import type { JobAnalysis } from "../../domain/entities/JobAnalysis";
 import type { ResumeData } from "../../domain/entities/Resume";
+import type { TailoredResumeResult } from "../../domain/rules/ResumeTailoringEngine";
 
 export interface CreateApplicationParams {
   userId: string;
@@ -46,6 +47,22 @@ export interface ApplicationItem {
 }
 
 export const JobApplicationsRepository = {
+  async saveTailoredResume(
+    applicationId: string,
+    job: { jobDescription: string; sourceUrl?: string; analysis: JobAnalysis },
+    tailored: TailoredResumeResult
+  ) {
+    const { data, error } = await supabase.rpc("save_application_resume", {
+      p_application_id: applicationId,
+      p_description: job.jobDescription,
+      p_source_url: job.sourceUrl ?? null,
+      p_analysis: job.analysis as unknown as Json,
+      p_resume: tailored.tailoredResume as unknown as Json,
+      p_validation_report: tailored.validationReport as unknown as Json,
+    });
+    if (error) throw error;
+    return data;
+  },
   /**
    * Cria uma nova candidatura no CRM vinculando empresa, vaga e status inicial
    */

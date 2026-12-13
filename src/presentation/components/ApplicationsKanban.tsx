@@ -29,6 +29,7 @@ interface ApplicationsKanbanProps {
   onSendEmail?: (app: ApplicationItem) => void;
   onDeleteApplication?: (id: string) => void;
   onUpdateNotes?: (id: string, notes: string) => void;
+  onAnalyze: (app: ApplicationItem) => Promise<void>;
 }
 
 const COLUMNS: Array<{ status: ApplicationStatus; label: string; color: string }> = [
@@ -41,7 +42,29 @@ const COLUMNS: Array<{ status: ApplicationStatus; label: string; color: string }
   { status: "aguardando_retorno", label: "Aguardando", color: "#ffa000" },
   { status: "aprovado", label: "Aprovado 🎉", color: "#388e3c" },
   { status: "reprovado", label: "Reprovado", color: "#d32f2f" },
+  { status: "vaga_encerrada", label: "Vaga encerrada", color: "#475569" },
 ];
+
+const AnalyzeButtonStl = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 8px;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 600;
+  border-radius: 4px;
+  border: 1px solid ${({ theme }) => theme.colors.primary};
+  color: ${({ theme }) => theme.colors.primary};
+  background: ${({ theme }) => theme.colors.surface};
+  cursor: pointer;
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.65;
+  }
+`;
 
 const Board = styled.div`
   display: flex;
@@ -274,11 +297,23 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
   onSendEmail,
   onDeleteApplication,
   onUpdateNotes,
+  onAnalyze,
 }) => {
   const { showSuccess, showError } = useToast();
   const pdfExport = useResumePdfDownload();
   const [selectedAppModal, setSelectedAppModal] = useState<ApplicationItem | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
+  const [openingAnalysisId, setOpeningAnalysisId] = useState<string | null>(null);
+  async function openAnalysis(app: ApplicationItem) {
+    setOpeningAnalysisId(app.id);
+    try {
+      await onAnalyze(app);
+    } catch {
+      showError("Não foi possível abrir a vaga para análise.");
+    } finally {
+      setOpeningAnalysisId(null);
+    }
+  }
   async function openDetails(app: ApplicationItem) {
     setLoadingDetails(true);
     try {
@@ -442,7 +477,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                   </div>
 
                   <div className="meta">
-                    <span>Match: {app.match_overall || 85}%</span>
+                    <span>{app.match_overall === null ? "Sem análise" : `Match: ${app.match_overall}%`}</span>
                     <StatusSelect
                       value={app.status}
                       onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onStatusChange(app.id, e.target.value as ApplicationStatus)}
@@ -454,6 +489,17 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
                       ))}
                     </StatusSelect>
                   </div>
+
+                  {app.status !== "vaga_encerrada" && (
+                    <AnalyzeButtonStl
+                      type="button"
+                      disabled={openingAnalysisId !== null}
+                      onClick={() => void openAnalysis(app)}
+                    >
+                      <Sparkles size={13} />
+                      {openingAnalysisId === app.id ? "Carregando vaga…" : "Analisar vaga"}
+                    </AnalyzeButtonStl>
+                  )}
 
                   {/* Botões de Dicas e Anotações */}
                   <div style={{ display: "flex", gap: 6, marginTop: 2 }}>

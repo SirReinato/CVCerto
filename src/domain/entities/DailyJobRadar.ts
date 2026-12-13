@@ -60,10 +60,11 @@ export interface RadarTriggerResponse {
 }
 
 export interface RadarJobDraft {
-  radarItemId: string;
+  applicationId?: string;
+  preliminaryDescription?: string;
   jobTitle: string;
   companyName: string;
   sourceUrl: string;
   jobDescription: string;
-  workModel: WorkModel;
+  workModel?: WorkModel;
 }

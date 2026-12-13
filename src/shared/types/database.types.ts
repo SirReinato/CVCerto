@@ -19,6 +19,7 @@ export type ApplicationStatus =
   | 'aguardando_retorno'
   | 'aprovado'
   | 'reprovado'
+  | 'vaga_encerrada'
   | 'desistencia';
 
 export type FactType =
@@ -348,6 +349,21 @@ export interface Database {
       fact_type: FactType;
     };
     Functions: {
+      save_radar_application: {
+        Args: { p_radar_item_id: string };
+        Returns: Database['public']['Tables']['job_applications']['Row'];
+      };
+      save_application_resume: {
+        Args: {
+          p_application_id: string;
+          p_description: string;
+          p_source_url: string | null;
+          p_analysis: Json;
+          p_resume: Json;
+          p_validation_report: Json;
+        };
+        Returns: Database['public']['Tables']['job_applications']['Row'];
+      };
       is_supervisor: {
         Args: { uid: string };
         Returns: boolean;

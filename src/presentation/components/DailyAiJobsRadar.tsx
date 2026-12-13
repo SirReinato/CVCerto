@@ -7,7 +7,6 @@ import {
   RefreshCw,
   ExternalLink,
   BookmarkPlus,
-  CheckCircle2,
   Trash2,
   FileSearch,
   AlertTriangle,
@@ -29,6 +28,7 @@ import { getRadarWorkLocation } from "../../../supabase/functions/daily-ai-jobs-
 function eligibleRadarItems(items: DailyRadarItem[]): DailyRadarItem[] {
   const now = Date.now();
   return items.flatMap((item) => {
+    if (item.triage_status === "salva_kanban" || item.triage_status === "descartada" || item.linked_application_id) return [];
     if (item.expires_at && Date.parse(item.expires_at) <= now) return [];
     const eligibility = getRadarWorkLocation(item.location_raw, item.title, item.summary_snippet);
     if (!eligibility) return [];
@@ -38,12 +38,12 @@ function eligibleRadarItems(items: DailyRadarItem[]): DailyRadarItem[] {
 
 interface DailyAiJobsRadarProps {
   userId: string;
-  onSaveToKanban: (item: DailyRadarItem) => Promise<string>;
+  onSaveToKanban: (item: DailyRadarItem) => Promise<void>;
   onSendToAnalyzer: (draft: RadarJobDraft) => void;
   onGoToProfile?: () => void;
 }
 
-type RadarFilterKey = "all" | "aderente" | "adaptavel" | "remoto" | "brasilia";
+type RadarFilterKey = "all" | "today" | "aderente" | "adaptavel" | "remoto" | "brasilia";
 
 const RadarSectionStl = styled.section`
   background-color: ${(props) => props.theme.colors.surface};
@@ -505,23 +505,12 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
   };
 
   const handleSaveItemToKanban = async (item: DailyRadarItem) => {
-    if (savingItemIds.has(item.id) || item.triage_status === "salva_kanban") return;
+    if (savingItemIds.has(item.id)) return;
 
     setSavingItemIds((prev) => new Set(prev).add(item.id));
     try {
-      const createdAppId = await onSaveToKanban(item);
-      await DailyJobRadarRepository.linkApplication(item.id, createdAppId);
-      setItems((prev) =>
-        prev.map((current) =>
-          current.id === item.id
-            ? {
-                ...current,
-                triage_status: "salva_kanban",
-                linked_application_id: createdAppId,
-              }
-            : current
-        )
-      );
+      await onSaveToKanban(item);
+      setItems((prev) => prev.filter((current) => current.id !== item.id));
     } catch {
       showError("Falha ao salvar vaga do Radar no Kanban.", "Erro ao Salvar");
     } finally {
@@ -535,7 +524,6 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
 
   const handleAnalyzeItem = (item: DailyRadarItem) => {
     onSendToAnalyzer({
-      radarItemId: item.id,
       jobTitle: item.title,
       companyName: item.company_name,
       sourceUrl: item.source_url,
@@ -554,13 +542,14 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
 
   const filteredItems = useMemo(() => {
     return items.filter((item) => {
+      if (activeFilter === "today") return todayRun && item.run_id === todayRun.id;
       if (activeFilter === "aderente") return item.fit_category === "aderente";
       if (activeFilter === "adaptavel") return item.fit_category === "adaptavel";
       if (activeFilter === "remoto") return item.work_model === "remoto";
       if (activeFilter === "brasilia") return item.is_brasilia_df;
       return true;
     });
-  }, [items, activeFilter]);
+  }, [items, activeFilter, todayRun]);
 
   const isFailedRun = todayRun?.status === "failed" || triggerStatus === "failed";
 
@@ -671,6 +660,13 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
               </FilterChipStl>
               <FilterChipStl
                 type="button"
+                $active={activeFilter === "today"}
+                onClick={() => setActiveFilter("today")}
+              >
+                Hoje ({todayRun ? items.filter((i) => i.run_id === todayRun.id).length : 0})
+              </FilterChipStl>
+              <FilterChipStl
+                type="button"
                 $active={activeFilter === "aderente"}
                 onClick={() => setActiveFilter("aderente")}
               >
@@ -710,12 +706,14 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
             <RadarGridStl>
               {filteredItems.map((item) => {
                 const isSaving = savingItemIds.has(item.id);
-                const isSavedInKanban = item.triage_status === "salva_kanban";
 
                 return (
                   <RadarCardStl key={item.id} data-testid={`radar-card-${item.id}`}>
                     <CardTopStl>
                       <div className="badges-row">
+                        {todayRun && item.run_id === todayRun.id && (
+                          <RadarBadgeStl $tone="success">Atualizada hoje</RadarBadgeStl>
+                        )}
                         <RadarBadgeStl
                           $tone={
                             item.fit_category === "aderente"
@@ -798,22 +796,15 @@ export const DailyAiJobsRadar: React.FC<DailyAiJobsRadarProps> = ({
                       <ActionButtonStl
                         type="button"
                         $variant="secondary"
-                        disabled={isSaving || isSavedInKanban}
+                        disabled={isSaving}
                         onClick={() => handleSaveItemToKanban(item)}
                       >
-                        {isSavedInKanban ? (
-                          <>
-                            <CheckCircle2 size={13} color="#15803d" /> Salva no Kanban
-                          </>
-                        ) : (
-                          <>
-                            <BookmarkPlus size={13} /> {isSaving ? "Salvando..." : "Salvar no Kanban"}
-                          </>
-                        )}
+                        <BookmarkPlus size={13} /> {isSaving ? "Salvando..." : "Salvar no Kanban"}
                       </ActionButtonStl>
                       <ActionButtonStl
                         type="button"
                         $variant="danger"
+                        disabled={isSaving}
                         onClick={() => handleDiscardItem(item.id)}
                       >
                         <Trash2 size={13} /> Descartar

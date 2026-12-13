@@ -207,7 +207,8 @@ CVCerto/
 │   ├── 06 - validacao-producao-ia 2026-12-03/ # Deploy das funções e comparação de p95 em produção
 │   ├── 07 - curriculo-dev 2026-12-07/ # Plano de implementação do layout Dev
 │   ├── 08 - radar e candidatura 2026-12-10/ # Diagnóstico do Radar e viabilidade de candidatura direta
-│   └── 09 - fontes-remotas-radar 2026-12-10/ # Plano de integração das fontes públicas
+│   ├── 09 - fontes-remotas-radar 2026-12-10/ # Plano de integração das fontes públicas
+│   └── 10 - fluxo radar kanban 2026-12-13/ # Etapas de implementação e critérios de aceitação
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -233,7 +234,8 @@ CVCerto/
 │   │   ├── 002_storage_setup.sql
 │   │   ├── 003_daily_job_radar.sql
 │   │   ├── 004_rbac_supervisor_quotas.sql
-│   │   └── 005_daily_job_radar_source_expiry.sql # Validade das vagas externas
+│   │   ├── 005_daily_job_radar_source_expiry.sql # Validade das vagas externas
+│   │   └── 006_radar_kanban_workflow.sql # Salvamento transacional do Radar, versão do currículo e etapa Vaga encerrada
 │   └── functions/
 │       ├── _shared/
 │       │   ├── auth.ts        # Autorização, cota e cabeçalho de saldo
@@ -365,6 +367,7 @@ main.tsx (PWA registerSW)
 8. **Busca do Radar**: Para perfis técnicos, usa os sinais do Perfil Mestre em até 12 consultas na Adzuna para desenvolvimento júnior ou pleno, Azure e cloud, suporte e infraestrutura. A frente cloud prioriza funções júnior, suporte e operação. Azure e AZ-900 habilitam buscas focadas em Azure, incluindo serviços próximos ao AI-200 como objetivos de transição. Cada frente tem até quatro vagas reservadas no lote Gemini de 12 e vagas remanescentes podem ocupar espaços livres. Fora desse escopo técnico, preserva as consultas por cargo e especialidade do perfil. O filtro exige evidência de modalidade remota ou de localização em Brasília-DF e também é aplicado na leitura de itens antigos. A projeção de fatos exclui campos de contato. Respostas incompletas da triagem falham com possibilidade de retentativa.
 9. **Candidatura por Outlook**: O supervisor conecta sua conta Microsoft por MSAL com `Mail.Send` delegado. O PDF é renderizado a partir do Perfil Mestre ou da versão salva da candidatura selecionada, com nome `cv-primeiro.ultimo.pdf`. A escolha automática do layout Dev usa o título da vaga associada ao envio. O Graph recebe o envio pela conta conectada e a UI só confirma aceite após HTTP 202. A resposta não altera a etapa de recrutamento no Kanban.
 10. **Fontes complementares do Radar**: Himalayas e Jobicy consultam as três frentes em paralelo com a Adzuna e só adicionam vagas remotas elegíveis no Brasil. O anúncio pode estar em outro idioma e a triagem é exibida em português. A Adzuna também consulta Brasília-DF. Os cartões mostram a origem e preservam o link fornecido pela fonte. Anúncios expirados saem da listagem ativa e a execução diária verifica encerramentos sem apagar o histórico. Erros de uma fonte permitem continuar com as demais.
+11. **Fluxo Radar → Kanban**. O selo **Atualizada hoje** e o filtro **Hoje** usam a execução do Radar do dia em São Paulo. Salvar uma vaga cria e vincula o rascunho em uma transação. Vagas salvas ficam no Kanban e saem de Portais de Vagas. A ação **Analisar vaga** abre o analisador no contexto da candidatura. O resumo preliminar do Radar fica disponível para consulta enquanto o usuário cola o anúncio completo. A geração grava o texto, a análise, os scores e uma versão do currículo na mesma candidatura. Um rascunho avança para **Currículo Gerado**. Etapas posteriores são preservadas. A coluna **Vaga encerrada** é uma etapa manual de acompanhamento.
 
 ---
 
@@ -495,6 +498,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-13 | Codex | Adicionados selo e filtro do dia no Radar, salvamento transacional no Kanban, análise e geração no mesmo card e coluna Vaga encerrada. |
 | 2026-12-10 | Codex | Registrada análise de personalização do Radar e canais de candidatura em 00-anything/08, com critérios de avaliação e roteiro de implementação. |
 | 2026-12-10 | Codex | Personalizada a busca e seleção do Radar pelo Perfil Mestre. Substituído o envio simulado por Microsoft Graph com OAuth delegado, PDF real e confirmação após HTTP 202. |
 | 2026-12-10 | Codex | Ampliado o Radar para desenvolvimento júnior e pleno, cloud e suporte. Gemini avalia as três frentes como objetivos válidos. Corrigidos o filtro remoto e a identificação de Brasília nos anúncios novos e armazenados. |

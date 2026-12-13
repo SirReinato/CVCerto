@@ -4,24 +4,19 @@ import {
   Globe,
   ExternalLink,
   Search,
-  Building2,
-  BookmarkCheck,
   Briefcase,
   ArrowUpRight,
   ShieldCheck,
-  Copy,
 } from "lucide-react";
 import { openSideBrowser } from "../../shared/utils/popupLauncher";
-import { JobApplicationsRepository, type ApplicationItem } from "../../infrastructure/supabase/JobApplicationsRepository";
 import type { DailyRadarItem, RadarJobDraft } from "../../domain/entities/DailyJobRadar";
 import { DailyAiJobsRadar } from "./DailyAiJobsRadar";
 import { useToast } from "../../context/ToastContext";
 
 interface JobPortalsViewProps {
-  applications: ApplicationItem[];
   onUpdateJobUrl?: (applicationId: string, url: string) => void;
   userId?: string;
-  onSaveRadarToKanban?: (item: DailyRadarItem) => Promise<string>;
+  onSaveRadarToKanban?: (item: DailyRadarItem) => Promise<void>;
   onSendRadarToAnalyzer?: (draft: RadarJobDraft) => void;
   onGoToProfile?: () => void;
 }
@@ -407,126 +402,13 @@ const PortalCard = styled.div`
   }
 `;
 
-const CrmTrackingSection = styled.div`
-  background-color: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 20px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-
-  .section-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-
-    h3 {
-      font-size: 1rem;
-      font-weight: 700;
-      color: #0f172a;
-      margin: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    span {
-      font-size: 0.78rem;
-      color: #64748b;
-    }
-  }
-
-  .apps-table {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-`;
-
-const AppRow = styled.div`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  background-color: #f8fafc;
-  border: 1px solid #e2e8f0;
-  border-radius: 8px;
-  gap: 12px;
-
-  @media (max-width: 720px) {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .app-info {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-
-    strong {
-      font-size: 0.88rem;
-      color: #0f172a;
-    }
-
-    .sub {
-      font-size: 0.78rem;
-      color: #64748b;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-  }
-
-  .app-actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-
-    button {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      padding: 7px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      border: none;
-      transition: all 0.15s ease;
-    }
-
-    button.open-btn {
-      background-color: #0284c7;
-      color: #ffffff;
-
-      &:hover {
-        background-color: #0369a1;
-      }
-    }
-
-    button.copy-btn {
-      background-color: #ffffff;
-      color: #475569;
-      border: 1px solid #cbd5e1;
-
-      &:hover {
-        background-color: #f1f5f9;
-      }
-    }
-  }
-`;
-
 export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
-  applications,
   userId,
   onSaveRadarToKanban,
   onSendRadarToAnalyzer,
   onGoToProfile,
 }) => {
-  const { showSuccess, showInfo } = useToast();
+  const { showSuccess } = useToast();
   const [customUrl, setCustomUrl] = useState("");
 
   const handleOpenSide = (url: string, name: string) => {
@@ -540,11 +422,6 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
 
     openSideBrowser(customUrl.trim(), "Navegação da Vaga");
     showSuccess("Link aberto no navegador lateral!", "Navegador Lateral");
-  };
-
-  const handleCopyLink = (url: string) => {
-    navigator.clipboard.writeText(url);
-    showInfo("Link copiado para a área de transferência!", "Link Copiado");
   };
 
   return (
@@ -663,92 +540,6 @@ export const JobPortalsView: React.FC<JobPortalsViewProps> = ({
         </PortalsGrid>
       </div>
 
-      {/* Candidaturas do CRM com atalho para abrir */}
-      <CrmTrackingSection>
-        <div className="section-header">
-          <h3>
-            <BookmarkCheck size={18} color="#0f172a" />
-            Acompanhar Vagas do Seu CRM
-          </h3>
-          <span>{applications.length} candidaturas registradas</span>
-        </div>
-
-        {applications.length === 0 ? (
-          <div style={{ textAlign: "center", padding: "24px 0", color: "#94a3b8", fontSize: "0.85rem" }}>
-            Nenhuma candidatura registrada no CRM ainda. Quando você analisar uma vaga ou gerar um
-            currículo, ela aparecerá aqui para acompanhamento rápido.
-          </div>
-        ) : (
-          <div className="apps-table">
-            {applications.map((app) => {
-              const jobTitle = app.jobs?.title || "Vaga Cadastrada";
-              const companyName = app.jobs?.companies?.name || "Empresa";
-              // Tenta localizar url da vaga
-              const candidateUrl =
-                (app.jobs as any)?.source_url ||
-                (app.jobs?.raw_description?.match(/https?:\/\/[^\s]+/)?.[0]) ||
-                null;
-
-              return (
-                <AppRow key={app.id}>
-                  <div className="app-info">
-                    <strong>{jobTitle}</strong>
-                    <div className="sub">
-                      <Building2 size={13} />
-                      <span>{companyName}</span>
-                      <span>•</span>
-                      <span>Status: {app.status.replace(/_/g, " ")}</span>
-                    </div>
-                  </div>
-
-                  <div className="app-actions">
-                    {candidateUrl ? (
-                      <>
-                        <button
-                          type="button"
-                          className="open-btn"
-                          onClick={() => handleOpenSide(candidateUrl, `${jobTitle} (${companyName})`)}
-                        >
-                          <ExternalLink size={13} />
-                          Abrir Link da Vaga
-                        </button>
-                        <button
-                          type="button"
-                          className="copy-btn"
-                          onClick={() => handleCopyLink(candidateUrl)}
-                          title="Copiar URL"
-                        >
-                          <Copy size={13} />
-                        </button>
-                      </>
-                    ) : (
-                      <button
-                        type="button"
-                        className="open-btn"
-                        onClick={async () => {
-                          const details = await JobApplicationsRepository.getApplicationDetails(app).catch(() => null);
-                          const url = details?.jobs?.raw_description?.match(/https?:\/\/[^\s]+/)?.[0];
-                          if (url) {
-                            handleOpenSide(url, `${jobTitle} (${companyName})`);
-                            return;
-                          }
-                          openSideBrowser(
-                            `https://www.google.com/search?q=${encodeURIComponent(`${jobTitle} ${companyName} vaga`)}`,
-                            `${jobTitle} - Busca`
-                          );
-                        }}
-                      >
-                        <Search size={13} />
-                        Buscar Vaga no Google/Portal
-                      </button>
-                    )}
-                  </div>
-                </AppRow>
-              );
-            })}
-          </div>
-        )}
-      </CrmTrackingSection>
     </Container>
   );
 };

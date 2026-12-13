@@ -11,6 +11,7 @@ import { ResumeTailoringEngine, type TailoredResumeResult } from "../../domain/r
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import { ProfileReadinessBanner } from "./ProfileReadinessBanner";
+import { isSafeHttpUrl } from "../../shared/utils/popupLauncher";
 
 interface JobAnalyzerProps {
   masterProfile: ResumeData;
@@ -26,9 +27,10 @@ interface JobAnalyzerProps {
       jobDescription: string;
       sourceUrl?: string;
       workModel?: WorkModel;
+      applicationId?: string;
       analysis: JobAnalysis;
     }
-  ) => void;
+  ) => Promise<void>;
 }
 
 const rotateAnimation = keyframes`
@@ -259,7 +261,10 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
   const [sourceUrl, setSourceUrl] = useState(() => initialDraft?.sourceUrl ?? "");
   const [jobDescription, setJobDescription] = useState(() => initialDraft?.jobDescription ?? "");
   const [draftWorkModel] = useState<WorkModel | undefined>(() => initialDraft?.workModel);
+  const [applicationId] = useState(() => initialDraft?.applicationId);
+  const [preliminaryDescription] = useState(() => initialDraft?.preliminaryDescription);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [analysisResult, setAnalysisResult] = useState<JobAnalysis | null>(null);
 
   useEffect(() => {
@@ -270,7 +275,7 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!jobDescription.trim() || !readiness.isReady || isQuotaExhausted) return;
+    if (!jobDescription.trim() || !readiness.isReady || isQuotaExhausted || isGenerating) return;
 
     const interaction = measureAiInteraction("analyze-job");
     setIsAnalyzing(true);
@@ -296,6 +301,24 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
     } finally {
       setIsAnalyzing(false);
       if (!quotaUpdated) await refreshAccessProfile();
+    }
+  };
+
+  const handleGenerate = async () => {
+    if (!analysisResult || !onGenerateResume) return;
+    setIsGenerating(true);
+    try {
+      await onGenerateResume(ResumeTailoringEngine.generate(masterProfile, analysisResult), {
+        jobTitle: jobTitle || analysisResult.jobTitle,
+        companyName: companyName || analysisResult.companyName || "Empresa Confidencial",
+        jobDescription,
+        sourceUrl: sourceUrl.trim() || undefined,
+        workModel: draftWorkModel,
+        applicationId,
+        analysis: analysisResult,
+      });
+    } finally {
+      setIsGenerating(false);
     }
   };
 
@@ -340,7 +363,11 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
             <input
               placeholder="Ex: Analista de Suporte N2"
               value={jobTitle}
-              onChange={(e) => setJobTitle(e.target.value)}
+              readOnly={Boolean(applicationId) || isAnalyzing || isGenerating}
+              onChange={(e) => {
+                setJobTitle(e.target.value);
+                setAnalysisResult(null);
+              }}
             />
           </FormGroup>
           <FormGroup>
@@ -348,7 +375,11 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
             <input
               placeholder="Ex: Stefanini / NTT Data"
               value={companyName}
-              onChange={(e) => setCompanyName(e.target.value)}
+              readOnly={Boolean(applicationId) || isAnalyzing || isGenerating}
+              onChange={(e) => {
+                setCompanyName(e.target.value);
+                setAnalysisResult(null);
+              }}
             />
           </FormGroup>
         </FieldRow>
@@ -358,23 +389,37 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
           <input
             placeholder="Ex: https://empresa.gupy.io/job/123456 ou link do anúncio..."
             value={sourceUrl}
+            readOnly={isGenerating}
             onChange={(e) => setSourceUrl(e.target.value)}
           />
+          {applicationId && isSafeHttpUrl(sourceUrl) && (
+            <a href={sourceUrl} target="_blank" rel="noreferrer">Abrir anúncio da vaga</a>
+          )}
         </FormGroup>
 
         <FormGroup>
           <label>Texto Completo da Vaga *</label>
+          {preliminaryDescription && (
+            <details>
+              <summary>Ver resumo do Radar</summary>
+              <p>{preliminaryDescription}</p>
+            </details>
+          )}
           <textarea
             placeholder="Cole aqui os requisitos, atribuições e diferenciais copiados do anúncio da vaga..."
             value={jobDescription}
-            onChange={(e) => setJobDescription(e.target.value)}
+            readOnly={isAnalyzing || isGenerating}
+            onChange={(e) => {
+              setJobDescription(e.target.value);
+              setAnalysisResult(null);
+            }}
             required
           />
         </FormGroup>
 
         <SubmitButton
           type="submit"
-          disabled={isAnalyzing || !jobDescription.trim() || !readiness.isReady || isQuotaExhausted}
+          disabled={isAnalyzing || isGenerating || !jobDescription.trim() || !readiness.isReady || isQuotaExhausted}
         >
           <Sparkles size={18} />
           {isAnalyzing ? "Analisando com Gemini AI..." : "Analisar Vaga e Calcular Match"}
@@ -532,20 +577,11 @@ export const JobAnalyzer: React.FC<JobAnalyzerProps> = ({
             <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 8 }}>
               <SubmitButton
                 type="button"
-                onClick={() => {
-                  const tailored = ResumeTailoringEngine.generate(masterProfile, analysisResult);
-                  onGenerateResume(tailored, {
-                    jobTitle: jobTitle || analysisResult.jobTitle,
-                    companyName: companyName || analysisResult.companyName || "Empresa Confidencial",
-                    jobDescription,
-                    sourceUrl: sourceUrl.trim() || undefined,
-                    workModel: draftWorkModel,
-                    analysis: analysisResult,
-                  });
-                }}
+                disabled={isAnalyzing || isGenerating}
+                onClick={() => void handleGenerate()}
               >
                 <ShieldCheck size={18} />
-                Gerar Currículo Otimizado (Validado Anti-Invenção)
+                {isGenerating ? "Salvando currículo…" : "Gerar Currículo Otimizado (Validado Anti-Invenção)"}
                 <ArrowRightCircle size={18} />
               </SubmitButton>
             </div>

@@ -31,7 +31,7 @@ function resolveSupabaseStorageKey(): string {
 
 interface RadarMockState {
   patchedPayloads: Array<{ id: string; body: Record<string, unknown> }>;
-  createdApplications: Array<Record<string, unknown>>;
+  savedResumes: Array<Record<string, unknown>>;
 }
 
 async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Promise<RadarMockState> {
@@ -106,7 +106,7 @@ async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Pr
     {
       id: "item-2",
       user_id: "test-user-1",
-      run_id: "run-1",
+      run_id: "run-anterior",
       source: "adzuna_br",
       external_id: "adz-2",
       fingerprint: "fp-2",
@@ -142,11 +142,9 @@ async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Pr
       expires_at: new Date(Date.now() - 3_600_000).toISOString(),
     });
   }
-  const companies: Array<Record<string, unknown>> = [];
-  const jobs: Array<Record<string, unknown>> = [];
   const state: RadarMockState = {
     patchedPayloads: [],
-    createdApplications: [],
+    savedResumes: [],
   };
 
   await page.route("**/auth/v1/user*", async (route) => {
@@ -165,13 +163,24 @@ async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Pr
     });
   });
 
-  await page.route("**/rest/v1/master_facts*", async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([]),
-    });
-  });
+  await page.route("**/rest/v1/master_facts*", (route) => route.fulfill({
+    json: [
+      { type: "personal_info", data: {
+        summary: "Desenvolvimento de sistemas",
+        personalInfo: {
+          fullName: "Pessoa Teste", targetRoleOrTags: "Dev", city: "Brasília",
+          phone: "6100000000", email: "teste@example.invalid",
+        },
+      } },
+      { type: "experience", data: {
+        id: "exp-1", company: "Teste", role: "Dev", period: "2024",
+        activities: ["Desenvolvimento de sistemas"],
+      } },
+      { type: "education", data: {
+        id: "edu-1", degree: "TI", institution: "Escola", status: "Concluído",
+      } },
+    ],
+  }));
 
   await page.route("**/rest/v1/profiles*", async (route) => {
     const isSingle = (route.request().headers()["accept"] || "").includes(
@@ -218,107 +227,63 @@ async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Pr
     });
   });
 
-  await page.route("**/rest/v1/companies*", async (route) => {
-    const req = route.request();
-    const isSingle = (req.headers()["accept"] || "").includes("vnd.pgrst.object+json");
-    if (req.method() === "GET") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(isSingle ? companies[0] ?? null : companies),
-      });
-      return;
-    }
-
-    const body = req.postDataJSON() as Record<string, unknown>;
+  await page.route("**/rest/v1/rpc/save_radar_application", async (route) => {
+    const { p_radar_item_id } = route.request().postDataJSON();
+    const item = radarItems.find((candidate) => candidate.id === p_radar_item_id);
+    if (!item) return route.fulfill({ status: 404 });
     const created = {
-      id: `comp-${companies.length + 1}`,
-      name: body.name ?? "Empresa",
-      created_at: "2026-11-26T11:10:00.000Z",
+      id: "app-1",
+      user_id: "test-user-1",
+      job_id: "job-1",
+      status: "rascunho",
+      match_overall: null,
+      match_technical: null,
+      match_behavioral: null,
+      work_model: item.work_model,
+      notes: item.adaptability_notes,
+      jobs: {
+        title: item.title,
+        raw_description: item.summary_snippet,
+        source_url: item.source_url,
+        companies: { name: item.company_name },
+      },
     };
-    companies.push(created);
-    await route.fulfill({
-      status: 201,
-      contentType: "application/json",
-      body: JSON.stringify(isSingle ? created : [created]),
-    });
+    applications.unshift(created);
+    Object.assign(item, { triage_status: "salva_kanban", linked_application_id: created.id });
+    await route.fulfill({ json: created });
   });
 
-  await page.route("**/rest/v1/jobs*", async (route) => {
-    const req = route.request();
-    const isSingle = (req.headers()["accept"] || "").includes("vnd.pgrst.object+json");
-    if (req.method() === "GET") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(isSingle ? jobs[0] ?? null : jobs),
-      });
-      return;
-    }
-
-    const body = req.postDataJSON() as Record<string, unknown>;
-    const created = {
-      id: `job-${jobs.length + 1}`,
-      ...body,
-      created_at: "2026-11-26T11:10:00.000Z",
-    };
-    jobs.push(created);
-    await route.fulfill({
-      status: 201,
-      contentType: "application/json",
-      body: JSON.stringify(isSingle ? created : [created]),
+  await page.route("**/rest/v1/rpc/save_application_resume", async (route) => {
+    const body = route.request().postDataJSON();
+    const app = applications.find((candidate) => candidate.id === body.p_application_id);
+    if (!app) return route.fulfill({ status: 404 });
+    state.savedResumes.push(body);
+    Object.assign(app, {
+      status: app.status === "rascunho" ? "curriculo_gerado" : app.status,
+      match_overall: body.p_analysis.matchScores.overall,
     });
+    Object.assign(app.jobs as object, { raw_description: body.p_description, analysis: body.p_analysis });
+    await route.fulfill({ json: app });
   });
+
+  await page.route("**/functions/v1/analyze-job", (route) => route.fulfill({
+    json: {
+      jobTitle: "Engenheiro de IA Sênior", technicalRequirements: [], softSkills: [],
+      atsKeywords: [], desiredCertifications: [], differentials: [], matchedFacts: [], gaps: [],
+      matchScores: { overall: 75, technical: 70, behavioral: 80 },
+      recommendedHighlight: "Desenvolvimento",
+    },
+  }));
 
   await page.route("**/rest/v1/job_applications*", async (route) => {
     const req = route.request();
-    const isSingle = (req.headers()["accept"] || "").includes("vnd.pgrst.object+json");
-    if (req.method() === "GET") {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify(applications),
-      });
-      return;
+    const id = new URL(req.url()).searchParams.get("id")?.slice(3);
+    const app = applications.find((candidate) => candidate.id === id);
+    if (req.method() === "PATCH" && app) Object.assign(app, req.postDataJSON());
+    if (req.method() !== "GET" && req.method() !== "PATCH") {
+      return route.fulfill({ status: 405 });
     }
-
-    if (req.method() === "POST") {
-      const body = req.postDataJSON() as Record<string, unknown>;
-      state.createdApplications.push(body);
-      const jobRecord = jobs.find((j) => j.id === body.job_id) ?? null;
-      const companyRecord = jobRecord
-        ? companies.find((c) => c.id === jobRecord.company_id) ?? null
-        : null;
-      const created = {
-        id: `app-${applications.length + 1}`,
-        user_id: "test-user-1",
-        job_id: body.job_id,
-        status: body.status ?? "curriculo_gerado",
-        notes: body.notes ?? null,
-        applied_at: "2026-11-26T11:15:00.000Z",
-        updated_at: "2026-11-26T11:15:00.000Z",
-        jobs: jobRecord
-          ? {
-              ...jobRecord,
-              companies: companyRecord,
-            }
-          : null,
-        resume_versions: null,
-      };
-      applications.unshift(created);
-      await route.fulfill({
-        status: 201,
-        contentType: "application/json",
-        body: JSON.stringify(isSingle ? created : [created]),
-      });
-      return;
-    }
-
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify([]),
-    });
+    await route.fulfill({ json: id ? app ?? null : applications });
   });
 
   await page.route("**/rest/v1/daily_job_radar_runs*", async (route) => {
@@ -338,8 +303,8 @@ async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Pr
     if (req.method() === "GET") {
       const statusParam = url.searchParams.get("triage_status");
       let filtered = [...radarItems];
-      if (statusParam === "neq.descartada") {
-        filtered = filtered.filter((item) => item.triage_status !== "descartada");
+      if (statusParam === "not.in.(descartada,salva_kanban)") {
+        filtered = filtered.filter((item) => item.triage_status === "nova");
       }
       await route.fulfill({
         status: 200,
@@ -511,22 +476,69 @@ test.describe("Radar Diário de Vagas IA", () => {
     });
   });
 
-  test("salva vaga no Kanban com status rascunho e sincroniza CRM Candidaturas", async ({ page }) => {
+  test("destaca o lote de hoje e filtra as vagas das execuções anteriores", async ({ page }) => {
+    await setupAuthenticatedRadarMocks(page);
+    await page.goto("/");
+    await page.getByRole("button", { name: /Portais de Vagas/i }).click();
+
+    const today = page.getByTestId("radar-card-item-1");
+    const previous = page.getByTestId("radar-card-item-2");
+    await expect(today.getByText("Atualizada hoje", { exact: true })).toBeVisible();
+    await expect(previous).toBeVisible();
+    await expect(previous.getByText("Atualizada hoje", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Hoje (1)", exact: true }).click();
+    await expect(today).toBeVisible();
+    await expect(previous).toHaveCount(0);
+  });
+
+  test("move do Radar ao Kanban, gera currículo no mesmo card e encerra a vaga", async ({ page }) => {
     const state = await setupAuthenticatedRadarMocks(page);
     await page.goto("/");
 
-    await page.getByRole("button", { name: /Portais de Vagas/i }).click();
-    const card1 = page.getByTestId("radar-card-item-1");
-    await expect(card1).toBeVisible();
+    const portals = page.getByRole("button", { name: /Portais de Vagas/i });
+    const kanban = page.getByRole("button", { name: /CRM Candidaturas/i });
+    const radarCard = page.getByTestId("radar-card-item-1");
+    const jobTitle = "Engenheiro de IA Sênior";
 
-    await card1.getByRole("button", { name: /Salvar no Kanban/i }).click();
+    await portals.click();
+    await radarCard.getByRole("button", { name: /Salvar no Kanban/i }).click();
+    await expect(radarCard).toHaveCount(0);
+    await expect(page.getByText(jobTitle, { exact: true })).toHaveCount(0);
+    await kanban.click();
+    await portals.click();
+    await expect(page.getByTestId("radar-card-item-2")).toBeVisible();
+    await expect(radarCard).toHaveCount(0);
 
-    await expect(card1.getByRole("button", { name: /Salva no Kanban/i })).toBeVisible();
-    expect(state.createdApplications.some((app) => app.status === "rascunho")).toBe(true);
+    await kanban.click();
+    await expect(page.getByRole("heading", { name: "Rascunho", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: jobTitle, exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox")).toHaveValue("rascunho");
+    await page.getByRole("button", { name: "Analisar vaga", exact: true }).click();
 
-    await page.getByRole("button", { name: /CRM Candidaturas/i }).click();
-    await expect(page.getByRole("heading", { name: /^Rascunho$/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Engenheiro de IA Sênior" })).toBeVisible();
+    await expect(page.getByPlaceholder(/Analista de Suporte/)).toHaveValue(jobTitle);
+    await expect(page.getByRole("link", { name: "Abrir anúncio da vaga" }))
+      .toHaveAttribute("href", "https://example.com/vaga-ia-remoto");
+    const description = "Atuar com desenvolvimento de sistemas em TypeScript em uma equipe de produto.";
+    const descriptionInput = page.getByPlaceholder(/Cole aqui os requisitos/);
+    await expect(descriptionInput).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Analisar Vaga e Calcular Match" })).toBeDisabled();
+    await descriptionInput.fill(description);
+    await page.getByRole("button", { name: "Analisar Vaga e Calcular Match" }).click();
+    await page.getByRole("button", { name: /Gerar Currículo Otimizado/i }).click();
+
+    await expect(page.getByRole("combobox")).toHaveValue("curriculo_gerado");
+    await expect(page.getByRole("heading", { name: jobTitle, exact: true })).toHaveCount(1);
+    await expect(page.getByText("Match: 75%")).toBeVisible();
+    expect(state.savedResumes).toHaveLength(1);
+    expect(state.savedResumes[0]).toMatchObject({ p_application_id: "app-1", p_description: description });
+
+    await page.getByRole("combobox").selectOption("vaga_encerrada");
+    await expect(page.getByRole("combobox")).toHaveValue("vaga_encerrada");
+    await page.reload();
+    await kanban.click();
+    await expect(page.getByRole("heading", { name: "Vaga encerrada", exact: true })).toBeVisible();
+    await expect(page.getByRole("combobox")).toHaveValue("vaga_encerrada");
+    await expect(page.getByRole("heading", { name: jobTitle, exact: true })).toHaveCount(1);
   });
 
   test("envia vaga para JobAnalyzer com pré-preenchimento de consumo único", async ({ page }) => {

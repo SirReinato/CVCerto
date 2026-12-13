@@ -25,7 +25,7 @@ export const DailyJobRadarRepository = {
       .from("daily_job_radar_items")
       .select("*")
       .eq("user_id", userId)
-      .neq("triage_status", "descartada")
+      .not("triage_status", "in", "(descartada,salva_kanban)")
       .order("created_at", { ascending: false });
 
     if (error) {
@@ -81,17 +81,11 @@ export const DailyJobRadarRepository = {
     }
   },
 
-  async linkApplication(itemId: string, applicationId: string): Promise<void> {
-    const { error } = await supabase
-      .from("daily_job_radar_items")
-      .update({
-        linked_application_id: applicationId,
-        triage_status: "salva_kanban",
-      } as never)
-      .eq("id", itemId);
-
+  async saveToKanban(itemId: string) {
+    const { data, error } = await supabase.rpc("save_radar_application", { p_radar_item_id: itemId });
     if (error) {
       throw error;
     }
+    return data;
   },
 };

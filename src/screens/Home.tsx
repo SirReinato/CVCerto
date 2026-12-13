@@ -16,7 +16,9 @@ import {
   type WorkspaceTab,
 } from "../presentation/components/WorkspaceLayout";
 import { ResumeVersionsRepository } from "../infrastructure/supabase/ResumeVersionsRepository";
+import { DailyJobRadarRepository } from "../infrastructure/supabase/DailyJobRadarRepository";
 import { JobApplicationsRepository, type ApplicationItem } from "../infrastructure/supabase/JobApplicationsRepository";
+import type { JobAnalysis } from "../domain/entities/JobAnalysis";
 import type { TailoredResumeResult } from "../domain/rules/ResumeTailoringEngine";
 import type { DailyRadarItem, RadarJobDraft } from "../domain/entities/DailyJobRadar";
 import type { ApplicationStatus, WorkModel } from "../shared/types/database.types";
@@ -194,7 +196,8 @@ export const Home: React.FC = () => {
       jobDescription: string;
       sourceUrl?: string;
       workModel?: WorkModel;
-      analysis: any;
+      applicationId?: string;
+      analysis: JobAnalysis;
     }
   ) => {
     if (!tailoredResult.validationReport.isValid) {
@@ -205,7 +208,38 @@ export const Home: React.FC = () => {
       return;
     }
 
-    // NÃO altera o masterResume! Apenas coloca na pré-visualização ativa e salva como versão independente
+    if (jobDetails?.applicationId) {
+      try {
+        const saved = await JobApplicationsRepository.saveTailoredResume(
+          jobDetails.applicationId,
+          jobDetails,
+          tailoredResult
+        );
+        setApplications((current) => current.map((app) => app.id === saved.id ? {
+          ...app,
+          ...saved,
+          tailored_resume: tailoredResult.tailoredResume,
+          cover_letter: jobDetails.analysis.suggestedCoverLetter,
+          analysis: jobDetails.analysis,
+          jobs: app.jobs && {
+            ...app.jobs,
+            raw_description: jobDetails.jobDescription,
+            source_url: jobDetails.sourceUrl ?? null,
+            analysis: jobDetails.analysis,
+          },
+        } : app));
+      } catch {
+        showError("Não foi possível salvar o currículo na candidatura. Tente novamente.", "Erro ao Salvar");
+        return;
+      }
+      setPreviewResume(tailoredResult.tailoredResume);
+      setActiveResumeTitle(`Versão Customizada: ${jobDetails.jobTitle} (${jobDetails.companyName})`);
+      showSuccess("A versão otimizada foi salva na candidatura.", "Currículo Gerado");
+      setCurrentTab("kanban");
+      return;
+    }
+
+    // Coloca o currículo adaptado na prévia e salva como versão independente.
     setPreviewResume(tailoredResult.tailoredResume);
     setActiveResumeTitle(
       `Versão Customizada: ${jobDetails?.jobTitle || "Vaga"} (${jobDetails?.companyName || "Empresa"})`
@@ -316,20 +350,8 @@ export const Home: React.FC = () => {
     }
   };
 
-  const handleSaveRadarToKanban = async (item: DailyRadarItem): Promise<string> => {
-    if (!user?.id) {
-      throw new Error("Usuário não autenticado.");
-    }
-    const created = await JobApplicationsRepository.createApplication({
-      userId: user.id,
-      jobTitle: item.title,
-      companyName: item.company_name,
-      jobDescription: item.summary_snippet,
-      sourceUrl: item.source_url,
-      workModel: item.work_model,
-      status: "rascunho",
-      notes: item.adaptability_notes || undefined,
-    });
+  const handleSaveRadarToKanban = async (item: DailyRadarItem): Promise<void> => {
+    const created = await DailyJobRadarRepository.saveToKanban(item.id);
     setApplications(current => [{
       ...created,
       jobs: {
@@ -340,12 +362,26 @@ export const Home: React.FC = () => {
       },
     }, ...current.filter(app => app.id !== created.id)]);
     showSuccess(`"${item.title}" salva no Kanban como rascunho.`, "Vaga Salva no Kanban");
-    return (created as { id: string }).id;
   };
 
   const handleSendRadarToAnalyzer = (draft: RadarJobDraft) => {
     setAnalyzerDraft(draft);
     setCurrentTab("analyze");
+  };
+
+  const handleAnalyzeApplication = async (app: ApplicationItem) => {
+    const details = await JobApplicationsRepository.getApplicationDetails(app);
+    const description = details.jobs?.raw_description ?? "";
+    const isPreliminary = app.status === "rascunho" && !details.analysis;
+    handleSendRadarToAnalyzer({
+      applicationId: app.id,
+      jobTitle: details.jobs?.title || "Vaga Cadastrada",
+      companyName: details.jobs?.companies?.name || "Empresa Confidencial",
+      sourceUrl: details.jobs?.source_url ?? "",
+      jobDescription: isPreliminary ? "" : description,
+      preliminaryDescription: isPreliminary ? description : undefined,
+      workModel: app.work_model ?? undefined,
+    });
   };
 
   const handleSaveNewSkill = async (updated: ResumeData, skillTitle: string) => {
@@ -403,10 +439,10 @@ export const Home: React.FC = () => {
             onSendEmail={isSupervisor ? handleOpenEmailWithApp : undefined}
             onDeleteApplication={handleDeleteApplication}
             onUpdateNotes={handleUpdateNotes}
+            onAnalyze={handleAnalyzeApplication}
           />
         ) : currentTab === "portals" && isSupervisor ? (
           <JobPortalsView
-            applications={applications}
             userId={user?.id || ""}
             onSaveRadarToKanban={handleSaveRadarToKanban}
             onSendRadarToAnalyzer={handleSendRadarToAnalyzer}
