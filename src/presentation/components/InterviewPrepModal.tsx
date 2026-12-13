@@ -33,7 +33,7 @@ interface InterviewPrepModalProps {
   onClose: () => void;
 }
 
-const Overlay = styled.div`
+const OverlayStl = styled.div`
   position: fixed;
   inset: 0;
   background-color: rgba(15, 23, 42, 0.7);
@@ -46,7 +46,7 @@ const Overlay = styled.div`
   padding: 16px;
 `;
 
-const ModalCard = styled.div`
+const ModalCardStl = styled.div`
   background: #ffffff;
   border-radius: 12px;
   max-width: 860px;
@@ -59,7 +59,7 @@ const ModalCard = styled.div`
   overflow: hidden;
 `;
 
-const ModalHeader = styled.div`
+const ModalHeaderStl = styled.div`
   padding: 18px 24px;
   background: #0f172a;
   color: #ffffff;
@@ -503,14 +503,15 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const legacy = FullInterviewDossierSchema.safeParse(rawAnalysis?.interviewDossier);
-  const dossier = generated ?? (legacy.success ? legacy.data : undefined);
+  const dossier = generated ?? application.interviewDossier ?? (legacy.success ? legacy.data : undefined);
   if (dossier) return <InterviewDossierContent {...props} dossier={dossier} />;
 
   const description = application.jobs?.raw_description?.trim();
+  const isSynced = !application.id.startsWith("app_");
   const legacyPrep = JobAnalysisSchema.shape.interviewPrep.safeParse(rawAnalysis?.interviewPrep);
   const prep = legacyPrep.success ? legacyPrep.data : undefined;
   async function generate() {
-    if (!description || busy) return;
+    if (!description || !isSynced || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -519,9 +520,9 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
         companyName: application.jobs?.companies?.name,
         jobDescription: description,
         masterProfile,
-      }, JSON.stringify([application.user_id, application.job_id])));
-    } catch {
-      setError("Não foi possível gerar o dossiê. Verifique seu saldo e tente novamente.");
+      }, application.id));
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Não foi possível gerar o dossiê. Tente novamente.");
     } finally {
       setBusy(false);
       void refreshAccessProfile();
@@ -529,12 +530,12 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
   }
 
   return (
-    <Overlay onClick={onClose}>
-      <ModalCard role="dialog" aria-label="Dossiê de entrevista" onClick={event => event.stopPropagation()}>
-        <ModalHeader>
+    <OverlayStl onClick={onClose}>
+      <ModalCardStl role="dialog" aria-label="Dossiê de entrevista" onClick={event => event.stopPropagation()}>
+        <ModalHeaderStl>
           <h3>Dossiê de entrevista</h3>
           <button type="button" onClick={onClose} aria-label="Fechar"><X size={18} /></button>
-        </ModalHeader>
+        </ModalHeaderStl>
         <div style={{ padding: 20 }}>
           {prep && (
             <section aria-label="Preparação já salva">
@@ -551,16 +552,20 @@ export const InterviewPrepModal: React.FC<InterviewPrepModalProps> = (props) => 
               <ul>{prep.preparationTips.map((tip, index) => <li key={index}>{tip}</li>)}</ul>
             </section>
           )}
-          {description && <p>Uma nova geração usa uma unidade da cota de IA para usuários comuns.</p>}
-          {description ? (
-            <button type="button" disabled={busy} onClick={() => void generate()}>
-              {busy ? "Gerando dossiê…" : "Gerar dossiê de entrevista"}
-            </button>
-          ) : <p>A descrição da vaga é necessária para gerar o dossiê.</p>}
+          {description && isSynced ? (
+            <>
+              <p>O dossiê fica salvo na candidatura. Uma nova geração usa uma unidade da cota de IA para usuários comuns.</p>
+              <button type="button" disabled={busy} onClick={() => void generate()}>
+                {busy ? "Gerando dossiê…" : "Gerar dossiê de entrevista"}
+              </button>
+            </>
+          ) : <p>{description
+            ? "A candidatura precisa estar sincronizada para gerar e salvar o dossiê."
+            : "A descrição da vaga é necessária para gerar o dossiê."}</p>}
           {error && <p role="alert">{error}</p>}
         </div>
-      </ModalCard>
-    </Overlay>
+      </ModalCardStl>
+    </OverlayStl>
   );
 };
 
@@ -655,10 +660,10 @@ const InterviewDossierContent: React.FC<InterviewPrepModalProps & { dossier: Ful
   };
 
   return (
-    <Overlay onClick={onClose}>
-      <ModalCard onClick={(e) => e.stopPropagation()}>
+    <OverlayStl onClick={onClose}>
+      <ModalCardStl role="dialog" aria-label="Dossiê de entrevista" onClick={(e) => e.stopPropagation()}>
         {/* Header da Modal */}
-        <ModalHeader>
+        <ModalHeaderStl>
           <div className="title-group">
             <div className="icon-badge">
               <Sparkles size={20} color="#60a5fa" />
@@ -678,7 +683,7 @@ const InterviewDossierContent: React.FC<InterviewPrepModalProps & { dossier: Ful
           <button className="close-btn" type="button" onClick={onClose} title="Fechar Modal">
             <X size={20} />
           </button>
-        </ModalHeader>
+        </ModalHeaderStl>
 
         {/* Abas de Navegação (6 Tabs) */}
         <TabsNav>
@@ -1315,7 +1320,7 @@ const InterviewDossierContent: React.FC<InterviewPrepModalProps & { dossier: Ful
             </SimCard>
           )}
         </ModalContent>
-      </ModalCard>
-    </Overlay>
+      </ModalCardStl>
+    </OverlayStl>
   );
 };

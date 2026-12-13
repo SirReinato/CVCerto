@@ -1,6 +1,11 @@
 import { supabase } from "./client";
 import type { ApplicationStatus, Json, WorkModel } from "../../shared/types/database.types";
-import type { JobAnalysis } from "../../domain/entities/JobAnalysis";
+import {
+  INTERVIEW_DOSSIER_GENERATION_KIND,
+  InterviewDossierResponseSchema,
+  type FullInterviewDossier,
+  type JobAnalysis,
+} from "../../domain/entities/JobAnalysis";
 import type { ResumeData } from "../../domain/entities/Resume";
 import type { TailoredResumeResult } from "../../domain/rules/ResumeTailoringEngine";
 
@@ -35,6 +40,7 @@ export interface ApplicationItem {
   tailored_resume?: ResumeData | null;
   cover_letter?: string | null;
   analysis?: JobAnalysis | null;
+  interviewDossier?: FullInterviewDossier;
   jobs?: {
     title: string;
     raw_description?: string;
@@ -151,20 +157,32 @@ export const JobApplicationsRepository = {
     }
   },
 
-  async getApplicationDetails(app: ApplicationItem): Promise<ApplicationItem> {
-    if (app.jobs?.raw_description !== undefined && app.analysis !== undefined) return app;
-    const { data, error } = await supabase.from("job_applications")
-      .select("*, jobs(title, raw_description, source_url, analysis, companies(name))")
+  async getApplicationDetails(app: ApplicationItem, includeDossier = false): Promise<ApplicationItem> {
+    if ((!includeDossier || app.id.startsWith("app_")) &&
+      app.jobs?.raw_description !== undefined && app.analysis !== undefined) return app;
+
+    const details = "*, jobs(title, raw_description, source_url, analysis, companies(name))";
+    const query = supabase.from("job_applications")
+      .select(includeDossier ? `${details}, dossier_generations:ai_generations(response)` : details)
       .eq("id", app.id)
-      .eq("user_id", app.user_id)
-      .single();
+      .eq("user_id", app.user_id);
+    if (includeDossier) {
+      query.eq("dossier_generations.user_id", app.user_id)
+        .eq("dossier_generations.kind", INTERVIEW_DOSSIER_GENERATION_KIND)
+        .order("created_at", { referencedTable: "dossier_generations", ascending: false })
+        .order("id", { referencedTable: "dossier_generations", ascending: false })
+        .limit(1, { referencedTable: "dossier_generations" });
+    }
+    const { data, error } = await query.single();
     if (error) throw error;
-    const detail = data as unknown as ApplicationItem;
+    const detail = data as unknown as ApplicationItem & { dossier_generations?: { response: unknown }[] };
+    const dossier = InterviewDossierResponseSchema.safeParse(detail.dossier_generations?.[0]?.response);
     const analysis = detail.analysis ?? detail.jobs?.analysis ?? null;
     return {
       ...app,
       jobs: detail.jobs,
       analysis,
+      interviewDossier: dossier.success ? dossier.data.interviewDossier : app.interviewDossier,
       cover_letter: detail.cover_letter ?? analysis?.suggestedCoverLetter,
       tailored_resume: detail.tailored_resume,
     };

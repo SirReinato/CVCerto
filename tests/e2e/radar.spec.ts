@@ -32,7 +32,10 @@ function resolveSupabaseStorageKey(): string {
 interface RadarMockState {
   patchedPayloads: Array<{ id: string; body: Record<string, unknown> }>;
   savedResumes: Array<Record<string, unknown>>;
+  dossierRequests: string[];
 }
+
+const RADAR_APPLICATION_ID = "00000000-0000-4000-8000-000000000001";
 
 async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Promise<RadarMockState> {
   const storageKey = resolveSupabaseStorageKey();
@@ -145,7 +148,9 @@ async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Pr
   const state: RadarMockState = {
     patchedPayloads: [],
     savedResumes: [],
+    dossierRequests: [],
   };
+  const savedDossiers = new Map<string, unknown>();
 
   await page.route("**/auth/v1/user*", async (route) => {
     await route.fulfill({
@@ -232,7 +237,7 @@ async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Pr
     const item = radarItems.find((candidate) => candidate.id === p_radar_item_id);
     if (!item) return route.fulfill({ status: 404 });
     const created = {
-      id: "app-1",
+      id: RADAR_APPLICATION_ID,
       user_id: "test-user-1",
       job_id: "job-1",
       status: "rascunho",
@@ -266,22 +271,50 @@ async function setupAuthenticatedRadarMocks(page: Page, sourceItems = false): Pr
     await route.fulfill({ json: app });
   });
 
-  await page.route("**/functions/v1/analyze-job", (route) => route.fulfill({
-    json: {
+  await page.route("**/functions/v1/analyze-job", (route) => {
+    const input = route.request().postDataJSON();
+    if (input.mode === "dossier") {
+      expect(input.applicationId).toBe(RADAR_APPLICATION_ID);
+      state.dossierRequests.push(input.applicationId);
+      const result = { interviewDossier: {
+        executiveDiagnosis: {
+          targetRole: "Engenheiro de IA Sênior", companyName: "TechIA Brasil", overallMatchScore: 75,
+          culturalAndTechnicalFit: {
+            immediateStrengths: [], gapsAndOvercomingStrategy: [], jobSummaryVision: "Diagnóstico salvo da candidatura",
+          },
+        },
+        salaryAnalysis: { suggestedCLT: "CLT", suggestedPJ: "PJ", pricingJustification: "Faixa", flexibilityTrigger: "Negociação" },
+        screeningScripts: { elevatorPitch: "Pitch", helpCompanyChallenge: "Desafio", motivation: "Motivação", transitionReason: "Transição" },
+        behavioralStarQuestions: [], technicalSabatina: [],
+        maximumSharpness: { realCasesToRemember: [], keyConceptsToReview: [], mindsetAndPostureTip: "Preparação" },
+        smartQuestionsToAsk: { architectureAndProcesses: "Processos", first90DaysSuccessCriteria: "Metas", teamAutonomyAndGrowth: "Carreira" },
+      } };
+      savedDossiers.set(input.applicationId, result);
+      return route.fulfill({ json: result });
+    }
+    return route.fulfill({ json: {
       jobTitle: "Engenheiro de IA Sênior", technicalRequirements: [], softSkills: [],
       atsKeywords: [], desiredCertifications: [], differentials: [], matchedFacts: [], gaps: [],
       matchScores: { overall: 75, technical: 70, behavioral: 80 },
       recommendedHighlight: "Desenvolvimento",
-    },
-  }));
+    } });
+  });
 
   await page.route("**/rest/v1/job_applications*", async (route) => {
     const req = route.request();
-    const id = new URL(req.url()).searchParams.get("id")?.slice(3);
+    const params = new URL(req.url()).searchParams;
+    const id = params.get("id")?.slice(3);
     const app = applications.find((candidate) => candidate.id === id);
     if (req.method() === "PATCH" && app) Object.assign(app, req.postDataJSON());
     if (req.method() !== "GET" && req.method() !== "PATCH") {
       return route.fulfill({ status: 405 });
+    }
+    const readDossier = id && params.get("select")?.includes("dossier_generations:ai_generations(response)");
+    if (app && readDossier) {
+      expect(params.get("dossier_generations.kind")).toBe("eq.interview_dossier");
+      expect(params.get("dossier_generations.user_id")).toBe("eq.test-user-1");
+      const response = savedDossiers.get(id);
+      return route.fulfill({ json: { ...app, dossier_generations: response ? [{ response }] : [] } });
     }
     await route.fulfill({ json: id ? app ?? null : applications });
   });
@@ -531,7 +564,7 @@ test.describe("Radar Diário de Vagas IA", () => {
     await expect(page.getByRole("heading", { name: jobTitle, exact: true })).toHaveCount(1);
     await expect(page.getByText("Match: 75%")).toBeVisible();
     expect(state.savedResumes).toHaveLength(1);
-    expect(state.savedResumes[0]).toMatchObject({ p_application_id: "app-1", p_description: description });
+    expect(state.savedResumes[0]).toMatchObject({ p_application_id: RADAR_APPLICATION_ID, p_description: description });
 
     await page.getByRole("combobox").selectOption("vaga_encerrada");
     await expect(page.getByRole("combobox")).toHaveValue("vaga_encerrada");
@@ -540,6 +573,34 @@ test.describe("Radar Diário de Vagas IA", () => {
     await expect(page.getByRole("heading", { name: "Vaga encerrada", exact: true })).toBeVisible();
     await expect(page.getByRole("combobox")).toHaveValue("vaga_encerrada");
     await expect(page.getByRole("heading", { name: jobTitle, exact: true })).toHaveCount(1);
+  });
+
+  test("reabre Dicas & Vaga com o dossiê salvo após recarregar", async ({ page }) => {
+    const state = await setupAuthenticatedRadarMocks(page);
+    await page.goto("/");
+
+    await page.getByRole("button", { name: /Portais de Vagas/i }).click();
+    const radarCard = page.getByTestId("radar-card-item-1");
+    await radarCard.getByRole("button", { name: "Salvar no Kanban" }).click();
+    await expect(radarCard).toHaveCount(0);
+
+    const kanban = page.getByRole("button", { name: /CRM Candidaturas/i });
+    const tips = page.getByRole("button", { name: "Dicas & Vaga" });
+    const dossier = page.getByRole("dialog", { name: "Dossiê de entrevista" });
+    const generate = dossier.getByRole("button", { name: "Gerar dossiê de entrevista" });
+    const savedText = dossier.getByText("Diagnóstico salvo da candidatura");
+    await kanban.click();
+    await tips.click();
+    await generate.click();
+    await expect(savedText).toBeVisible();
+    await dossier.getByRole("button", { name: "Fechar Modal" }).click();
+
+    await page.reload();
+    await kanban.click();
+    await tips.click();
+    await expect(savedText).toBeVisible();
+    await expect(generate).toHaveCount(0);
+    expect(state.dossierRequests).toEqual([RADAR_APPLICATION_ID]);
   });
 
   test("envia vaga para JobAnalyzer com pré-preenchimento de consumo único", async ({ page }) => {

@@ -75,6 +75,12 @@ export const FullInterviewDossierSchema = z.object({
   smartQuestionsToAsk: SmartQuestionsToAskSchema,
 });
 
+export const InterviewDossierResponseSchema = z.object({
+  interviewDossier: FullInterviewDossierSchema,
+});
+
+export const INTERVIEW_DOSSIER_GENERATION_KIND = "interview_dossier";
+
 export const JobAnalysisSchema = z.object({
   jobTitle: z.string(),
   companyName: z.string().optional(),

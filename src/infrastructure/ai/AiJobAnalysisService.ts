@@ -1,7 +1,7 @@
 import { supabase } from "../supabase/client";
 import { parseEdgeFunctionError } from "../supabase/SupervisorRepository";
 import type { ResumeData } from "../../domain/entities/Resume";
-import { JobAnalysisSchema, FullInterviewDossierSchema, type JobAnalysis, type FullInterviewDossier } from "../../domain/entities/JobAnalysis";
+import { JobAnalysisSchema, InterviewDossierResponseSchema, type JobAnalysis, type FullInterviewDossier } from "../../domain/entities/JobAnalysis";
 
 export interface AnalyzeJobParams {
   jobTitle?: string;
@@ -41,23 +41,23 @@ export const AiJobAnalysisService = {
     return result;
   },
 
-  async getDossier(params: AnalyzeJobParams, applicationKey: string): Promise<FullInterviewDossier> {
+  async getDossier(params: AnalyzeJobParams, applicationId: string): Promise<FullInterviewDossier> {
     const profile = params.masterProfile;
     let requests = dossiersByProfile.get(profile);
     if (!requests) {
       requests = new Map();
       dossiersByProfile.set(profile, requests);
     }
-    const key = JSON.stringify([applicationKey, params.jobTitle, params.companyName, params.jobDescription]);
+    const key = JSON.stringify([applicationId, params.jobTitle, params.companyName, params.jobDescription]);
     const cached = requests.get(key);
     if (cached) return cached;
 
     const request = (async () => {
       const { data, error } = await supabase.functions.invoke("analyze-job", {
-        body: { ...params, mode: "dossier" },
+        body: { ...params, mode: "dossier", applicationId },
       });
       if (error) throw await parseEdgeFunctionError(error, "Não foi possível gerar o dossiê.");
-      return FullInterviewDossierSchema.parse(data?.interviewDossier);
+      return InterviewDossierResponseSchema.parse(data).interviewDossier;
     })();
     requests.set(key, request);
     try {

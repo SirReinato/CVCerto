@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { JobAnalysisSchema, FullInterviewDossierSchema } from "../_shared/jobAnalysis.ts";
+import {
+  INTERVIEW_DOSSIER_GENERATION_KIND,
+  InterviewDossierResponseSchema,
+  JobAnalysisSchema,
+} from "../_shared/jobAnalysis.ts";
 import { generateWithGemini } from "../_shared/gemini.ts";
 import { aiTimings } from "../_shared/aiTimings.ts";
 // Supabase Edge Function: analyze-job
@@ -37,7 +41,6 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
     const auth = await timing.measure("auth", () => authenticateActiveUser(req));
     if (!auth.ok) return auth.response;
 
-    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     const input = z.object({
       jobTitle: z.string().optional(),
       companyName: z.string().optional(),
@@ -45,17 +48,45 @@ async function handleRequest(req: Request, timing: ReturnType<typeof aiTimings>)
       masterProfile: z.record(z.string(), z.unknown()),
       requestId: z.string().optional(),
       mode: z.enum(["analysis", "dossier"]).default("analysis"),
+      applicationId: z.uuid().optional(),
     }).safeParse(await req.json().catch(() => null));
-    const { jobTitle, companyName, jobDescription, masterProfile, mode, requestId } = input.success
-      ? input.data : { jobDescription: "" };
+    if (!input.success) {
+      const missingDescription = input.error.issues.some(issue => issue.path[0] === "jobDescription");
+      return jsonResponse({ error: missingDescription ? "Descrição da vaga é obrigatória." : "Dados inválidos para análise." }, 400);
+    }
+    const { jobTitle, companyName, jobDescription, masterProfile, mode, requestId } = input.data;
+    const applicationId = mode === "dossier" ? input.data.applicationId : undefined;
 
     timing.correlate(requestId);
     if (mode === "dossier") timing.setFlow("analyze-dossier");
 
-    if (!jobDescription) {
-      return jsonResponse({ error: "Descrição da vaga é obrigatória." }, 400);
+    if (applicationId) {
+      const { data: application, error: accessError } = await auth.adminClient
+        .from("job_applications")
+        .select("id")
+        .eq("id", applicationId)
+        .eq("user_id", auth.user.id)
+        .maybeSingle();
+      if (accessError) throw accessError;
+      if (!application) return jsonResponse({ error: "Candidatura não encontrada." }, 404);
+
+      const { data: saved, error: readError } = await timing.measure("dossier-cache", () =>
+        auth.adminClient.from("ai_generations")
+          .select("response")
+          .eq("user_id", auth.user.id)
+          .eq("application_id", applicationId)
+          .eq("kind", INTERVIEW_DOSSIER_GENERATION_KIND)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      );
+      if (readError) throw readError;
+      const cached = InterviewDossierResponseSchema.safeParse(saved?.response);
+      if (cached.success) return jsonResponse(cached.data);
     }
 
+    const GEMINI_API_KEY = Deno.env.get("GEMINI_API_KEY");
     if (!GEMINI_API_KEY) {
       return jsonResponse(
         { error: "Chave GEMINI_API_KEY não configurada no Supabase Edge Secrets." },
@@ -221,7 +252,7 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
     const generation = mode === "dossier"
       ? await generateWithGemini({
         key: GEMINI_API_KEY, parts, measure: timing.measure, totalMs: 55000, attemptMs: 38000,
-        schema: z.object({ interviewDossier: FullInterviewDossierSchema }),
+        schema: InterviewDossierResponseSchema,
       })
       : await generateWithGemini({
         key: GEMINI_API_KEY, parts, measure: timing.measure,
@@ -230,14 +261,18 @@ Retorne OBRIGATORIAMENTE um JSON estritamente válido seguindo este formato exat
     if (!generation) return jsonResponse({ error: "O Gemini não concluiu a geração no prazo ou retornou uma resposta inválida." }, 502);
     const { data: analysisResult, model: usedModel } = generation;
 
-    await timing.measure("persist", () => auth.adminClient.from("ai_generations").insert({
+    const { error: persistError } = await timing.measure("persist", () => auth.adminClient.from("ai_generations").insert({
       user_id: auth.user.id,
-      kind: "analyze_job",
+      application_id: applicationId ?? null,
+      kind: applicationId ? INTERVIEW_DOSSIER_GENERATION_KIND : "analyze_job",
       model: usedModel,
       prompt_version: mode === "dossier" ? "v2-dossier" : "v2",
       request: { jobTitle: jobTitle ?? null, companyName: companyName ?? null },
       response: analysisResult,
     }));
+    if (applicationId && persistError) {
+      return jsonResponse({ error: "Não foi possível salvar o dossiê na candidatura." }, 500, quotaResult.quota);
+    }
 
     return jsonResponse(analysisResult, 200, quotaResult.quota);
   } catch (error) {

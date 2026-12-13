@@ -209,7 +209,8 @@ CVCerto/
 │   ├── 08 - radar e candidatura 2026-12-10/ # Diagnóstico do Radar e viabilidade de candidatura direta
 │   ├── 09 - fontes-remotas-radar 2026-12-10/ # Plano de integração das fontes públicas
 │   ├── 10 - fluxo radar kanban 2026-12-13/ # Etapas de implementação e critérios de aceitação
-│   └── 11 - descricao preenchida radar 2026-12-13/ # Plano e critérios de aceitação
+│   ├── 11 - descricao preenchida radar 2026-12-13/ # Plano e critérios de aceitação
+│   └── 12 - dossie persistente 2026-12-13/ # Plano de persistência e teste de reabertura
 ├── .github/
 │   └── copilot-instructions.md # Arquivo ponteiro apontando para AGENTS.md (GitHub Copilot)
 ├── AGENTS.md                  # Ponto de entrada e guia vivo para IAs e agentes (este arquivo)
@@ -345,7 +346,7 @@ main.tsx (PWA registerSW)
 | ----- | ----- | ----- |
 | **ResumeData** | `ResumeDataSchema`, `ReadyResumeSchema`, `EMPTY_RESUME_DATA` (`src/domain/entities/Resume.ts`) | `MasterProfileRepository` (Supabase RPC `save_master_profile`) / `Home.tsx` |
 | **UserAccessProfile / SupervisorUserItem** | `AppRole`, `AiQuotaStatus` (`src/domain/entities/UserAccess.ts`) | `AuthContext.tsx` / `SupervisorRepository.ts` / `SupervisorPanel.tsx` / `ai_daily_usage` |
-| **JobAnalysis & Dossiê** | `JobAnalysisSchema`, `FullInterviewDossierSchema` (`src/domain/entities/JobAnalysis.ts`) | `AiJobAnalysisService` + Edge Function `analyze-job` / `JobAnalyzer.tsx` / `InterviewPrepModal.tsx` |
+| **JobAnalysis & Dossiê** | `JobAnalysisSchema`, `FullInterviewDossierSchema`, `InterviewDossierResponseSchema` (`src/domain/entities/JobAnalysis.ts`) | `AiJobAnalysisService`, Edge Function `analyze-job` e `InterviewPrepModal.tsx`. Dossiês do CRM vinculam `ai_generations.application_id` à candidatura. |
 | **ApplicationItem** | `ApplicationStatus` (`src/shared/types/database.types.ts`) | `JobApplicationsRepository` (Supabase) / `ApplicationsKanban.tsx` / `DashboardMetrics.tsx` |
 | **ResumeVersion** | Versões adaptadas por vaga | `ResumeVersionsRepository` (Supabase) / `ResumeDiffModal.tsx` |
 | **DailyRadarRun / DailyRadarItem** | Execuções diárias e vagas triadas pelo Radar IA | `daily_job_radar_runs` & `daily_job_radar_items` (`003_daily_job_radar.sql`) |
@@ -359,7 +360,7 @@ main.tsx (PWA registerSW)
 3. **Estilização uniforme**: Novos componentes devem consumir `props.theme` via `ThemeProvider` e seguir estritamente o sufixo `Stl` sem imports de `.css` em `src/`.
 4. **Exportação Dupla (Visual + ATS)**: O sistema deve suportar visualização/exportação em PDF estilizado gerado no clique de exportação (`useResumePdfDownload.ts` e `ResumePDFTemplate.tsx`) e texto limpo otimizado para leitores ATS (`AtsTextFormatter.ts`). Os downloads em PDF usam `cv-primeiro.ultimo.pdf` com o nome do currículo exportado.
 
-5. **Análise de vaga e entrevista**: A análise inicial retorna aderência, requisitos e carta. O dossiê salvo é usado quando existe. A geração sob demanda usa uma unidade da cota para usuário comum. O cliente reaproveita o resultado em memória durante a sessão para a mesma vaga e o mesmo Perfil Mestre.
+5. **Análise de vaga e entrevista**: A análise inicial retorna aderência, requisitos e carta. **Dicas & Vaga** carrega o dossiê salvo junto aos detalhes da candidatura e também aceita dossiês legados guardados na análise. A Edge Function `analyze-job` valida a candidatura do usuário, procura um dossiê salvo antes de consumir cota e grava dossiês novos em `ai_generations` com o vínculo da candidatura. Uma nova geração usa uma unidade da cota para usuário comum.
 6. **Histórico de candidaturas**: A entrada lê resumos paginados. Detalhes, análises e versões de currículo são carregados nas ações que os consomem. As métricas do funil são calculadas com todos os resumos.
 7. **Layout Dev**: A prévia e o PDF A4 exibem os projetos do currículo ativo, derivado do Perfil Mestre, em até três cartões por linha entre o resumo e as experiências. Perfis sem projetos omitem a seção. Os dois seletores compartilham a escolha do layout e o PDF Dev da prévia respeita as seções visíveis. Ao baixar o CV de uma vaga no Kanban ou enviar uma candidatura pelo Outlook, títulos que indicam desenvolvimento selecionam automaticamente o layout Dev. O nome legado com letras espaçadas é compactado no cabeçalho Dev e para montar o nome do arquivo.
 
@@ -499,6 +500,7 @@ Antes de considerar qualquer tarefa ou resposta como concluída, o agente DEVE v
 
 | Data | Responsável | Alteração Realizada |
 | ----- | ----- | ----- |
+| 2026-12-13 | Codex | Persistidos os dossiês de Dicas & Vaga por candidatura e reaproveitado o resultado após reabrir o CRM. |
 | 2026-12-13 | Codex | Pré-preenchida a descrição editável no analisador pelo Radar e Kanban. Preservado o texto fornecido por Himalayas e Jobicy para análise individual. |
 | 2026-12-13 | Codex | Adicionados selo e filtro do dia no Radar, salvamento transacional no Kanban, análise e geração no mesmo card e coluna Vaga encerrada. |
 | 2026-12-10 | Codex | Registrada análise de personalização do Radar e canais de candidatura em 00-anything/08, com critérios de avaliação e roteiro de implementação. |

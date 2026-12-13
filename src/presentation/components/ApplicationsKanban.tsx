@@ -317,7 +317,7 @@ export const ApplicationsKanban: React.FC<ApplicationsKanbanProps> = ({
   async function openDetails(app: ApplicationItem) {
     setLoadingDetails(true);
     try {
-      setSelectedAppModal(await JobApplicationsRepository.getApplicationDetails(app));
+      setSelectedAppModal(await JobApplicationsRepository.getApplicationDetails(app, true));
     } catch {
       showError("Não foi possível abrir os detalhes da candidatura.");
     } finally {

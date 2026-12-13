@@ -68,7 +68,7 @@ Consulte [AGENTS.md](./AGENTS.md) para regras obrigatórias de arquitetura, Git,
 
 O PDF é gerado ao clicar em **Baixar PDF Oficial** ou **Baixar CV da Vaga**. O download usa o primeiro e o último nome do currículo exportado, em minúsculas e sem acentos, como `cv-ana.silva.pdf`. No Kanban, **Baixar CV da Vaga** usa o layout Dev quando o título indica uma vaga de desenvolvimento. O login não antecipa os módulos de PDF e gráficos. A PWA mantém o precache completo para uso offline após a instalação.
 
-A análise de vaga entrega aderência, requisitos ATS e carta. No CRM, **Dicas & Vaga** abre dados de preparação já salvos ou oferece **Gerar dossiê de entrevista**. Uma nova geração consome uma unidade da cota de usuários comuns. Reabrir o mesmo dossiê na sessão reaproveita o resultado enquanto o perfil e a vaga são os mesmos.
+A análise de vaga entrega aderência, requisitos ATS e carta. No CRM, **Dicas & Vaga** abre a preparação já salva ou oferece **Gerar dossiê de entrevista**. A geração salva o dossiê na candidatura e consome uma unidade da cota de usuários comuns. A reabertura usa o dossiê salvo mesmo depois de recarregar a página, sem nova chamada à IA. Publique a versão atual da Edge Function `analyze-job` antes do frontend para ativar a persistência.
 
 Ao reabrir **Portais de Vagas** após uma execução concluída, o Radar consulta os itens atuais e reaproveita a execução da data em São Paulo. O botão de nova tentativa aparece quando a execução registrada falha.
 
